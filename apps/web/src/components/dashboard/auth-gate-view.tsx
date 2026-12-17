@@ -187,7 +187,7 @@ export function AuthGateView() {
                   autoComplete="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Ej: Wendy Guerrero Calva"
+                  placeholder="Ej: Ana Torres Mendoza"
                   className="w-full rounded-2xl pl-10 pr-4 py-3 text-sm font-medium outline-none transition-all"
                   style={{
                     backgroundColor: 'var(--app-bg-secondary)',

@@ -51,6 +51,7 @@ import {
 import {
   ensureNotificationHandler,
   scheduleGeneralDailyReminderNative,
+  scheduleSmartStreakRemindersNative,
   scheduleWendyDailyNotificationNative,
   sendInstantLocalNotificationNative,
 } from '@/utils/notifications';
@@ -1373,7 +1374,7 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
       }));
 
       await hapticSuccess();
-      await sendInstantLocalNotificationNative(picked.title, picked.message);
+      await sendInstantLocalNotificationNative(picked.title, picked.message, 'wendy');
 
       showToast(
         {
@@ -1389,18 +1390,22 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
   );
 
   const enableDailyPushReminders = useCallback(async (): Promise<boolean> => {
-    const ok = state.profile.isWendyVip
-      ? await scheduleWendyDailyNotificationNative(true)
-      : await scheduleGeneralDailyReminderNative(state.profile.name);
+    const ok = await scheduleSmartStreakRemindersNative({
+      userName: state.profile.name,
+      streakDays: state.profile.streakDays,
+      tone: state.profile.preferredTone,
+      isWendyVip: state.profile.isWendyVip,
+      sendWelcomeNow: true,
+    });
 
     if (ok) {
       showToast({
         title: state.profile.isWendyVip
-          ? 'Recordatorios de F.G activos 💖'
-          : 'Recordatorios diarios activos 🔔',
+          ? 'Notificaciones Pop-up de F.G activas 💖'
+          : 'Notificaciones Pop-up de racha activas 🔔',
         message: state.profile.isWendyVip
-          ? 'Recibirás los mensajes especiales de F.G cada mañana y noche en tu celular.'
-          : 'Te avisaremos a las 8:30 p. m. para anotar tus gastos y cuidar tu racha.',
+          ? 'Recibirás avisos pop-up a las 9:00 a. m., 2:30 p. m. y 8:30 p. m. en tu celular.'
+          : 'Programados 3 avisos pop-up diarios (9:00 a. m., 2:30 p. m. y 8:30 p. m.) para cuidar tu racha.',
         emoji: state.profile.isWendyVip ? '💌' : '🔔',
         variant: state.profile.isWendyVip ? 'wendy' : 'success',
       });
@@ -1413,7 +1418,13 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
       });
     }
     return ok;
-  }, [showToast, state.profile.isWendyVip, state.profile.name]);
+  }, [
+    showToast,
+    state.profile.isWendyVip,
+    state.profile.name,
+    state.profile.preferredTone,
+    state.profile.streakDays,
+  ]);
 
   const value = useMemo<MobileStoreContextValue>(
     () => ({

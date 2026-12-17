@@ -18,6 +18,7 @@ import {
   User,
 } from '@phosphor-icons/react';
 import {
+  buildStreakIncentiveCopy,
   computeBalancesByCurrency,
   computeCategoryBreakdown,
   computeWeekActivityFlags,
@@ -86,6 +87,24 @@ export function ResumenView({
   const weekActivity = useMemo(
     () => computeWeekActivityFlags(state.transactions, now),
     [state.transactions, now]
+  );
+  const streakCopy = useMemo(
+    () =>
+      buildStreakIncentiveCopy({
+        name: state.profile.name,
+        streakDays: state.profile.streakDays,
+        hasLoggedToday: Boolean(weekActivity[todayMondayIdx]),
+        tone: state.profile.preferredTone,
+        isWendyVip: state.profile.isWendyVip,
+      }),
+    [
+      state.profile.name,
+      state.profile.streakDays,
+      state.profile.preferredTone,
+      state.profile.isWendyVip,
+      weekActivity,
+      todayMondayIdx,
+    ]
   );
 
   // Multi-currency balances without mixing currencies
@@ -376,23 +395,21 @@ export function ResumenView({
               <div className="flex items-center gap-1.5">
                 <Fire size={16} weight="fill" style={{ color: 'var(--app-accent-bright)' }} />
                 <span className="text-sm font-extrabold">
-                  {state.profile.streakDays} días seguidos
+                  {streakCopy.headline}
                 </span>
               </div>
-              <p className="mt-0.5 text-xs" style={{ color: 'var(--app-text-secondary)' }}>
-                {state.profile.streakDays > 0
-                  ? 'Hoy ya está. Vas bien.'
-                  : 'Empieza tu racha anotando hoy.'}
+              <p className="mt-0.5 text-xs leading-snug" style={{ color: 'var(--app-text-secondary)' }}>
+                {streakCopy.subtext}
               </p>
             </div>
             <span
-              className="rounded-full px-2.5 py-0.5 text-[10px] font-bold"
+              className="shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold"
               style={{
                 backgroundColor: 'var(--app-accent-soft)',
                 color: 'var(--app-accent-bright)',
               }}
             >
-              {state.profile.streakDays > 0 ? 'Racha activa' : 'Desde cero'}
+              {streakCopy.badge}
             </span>
           </div>
 

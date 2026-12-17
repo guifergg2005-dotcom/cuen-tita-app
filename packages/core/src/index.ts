@@ -6,3 +6,4 @@ export * from './finance-engine';
 export * from './backup';
 export * from './cloud-sync';
 export * from './gemini-ai';
+export * from './streak-notifications';

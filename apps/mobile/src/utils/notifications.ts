@@ -1,10 +1,14 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import {
-  pickWendyDailyNotification,
+  buildDailyPopupSchedule,
+  buildStreakIncentiveCopy,
   WENDY_FG_NOTIFICATIONS,
-  type WendyNotificationItem,
+  type AssistantTone,
 } from '@control-gastos/core';
+
+export const ANDROID_CHANNEL_RACHA = 'cuentita-racha-popup';
+export const ANDROID_CHANNEL_WENDY = 'fg-wendy-vip';
 
 let handlerConfigured = false;
 
@@ -17,7 +21,7 @@ export function ensureNotificationHandler(): void {
         shouldShowBanner: true,
         shouldShowList: true,
         shouldPlaySound: true,
-        shouldSetBadge: false,
+        shouldSetBadge: true,
       }),
     });
     handlerConfigured = true;
@@ -31,19 +35,46 @@ export async function requestNativeNotificationPermission(): Promise<boolean> {
   ensureNotificationHandler();
   try {
     if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('fg-wendy-vip', {
-        name: 'Mensajes Exclusivos de F.G',
-        importance: Notifications.AndroidImportance.HIGH,
+      await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL_RACHA, {
+        name: 'Racha y Control de Gastos (Pop-up)',
+        description: 'Recordatorios importantes para registrar ingresos, egresos y cuidar tu racha diaria.',
+        importance: Notifications.AndroidImportance.MAX,
         sound: 'default',
+        enableVibrate: true,
+        vibrationPattern: [0, 220, 120, 260],
+        lightColor: '#f5c451',
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+        bypassDnd: false,
+      });
+
+      await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL_WENDY, {
+        name: 'Mensajes Exclusivos de F.G',
+        description: 'Notificaciones especiales y recordatorios con cariño para Wendy.',
+        importance: Notifications.AndroidImportance.MAX,
+        sound: 'default',
+        enableVibrate: true,
         vibrationPattern: [0, 220, 120, 220],
         lightColor: '#f472b6',
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+        bypassDnd: false,
       });
     }
+
     const existing = await Notifications.getPermissionsAsync();
-    if (existing.granted || existing.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL) {
+    if (
+      existing.granted ||
+      existing.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL
+    ) {
       return true;
     }
-    const requested = await Notifications.requestPermissionsAsync();
+
+    const requested = await Notifications.requestPermissionsAsync({
+      ios: {
+        allowAlert: true,
+        allowBadge: true,
+        allowSound: true,
+      },
+    });
     return Boolean(
       requested.granted ||
         requested.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL
@@ -55,18 +86,28 @@ export async function requestNativeNotificationPermission(): Promise<boolean> {
 
 export async function sendInstantLocalNotificationNative(
   title: string,
-  body: string
+  body: string,
+  channel: 'racha' | 'wendy' = 'racha'
 ): Promise<boolean> {
   const granted = await requestNativeNotificationPermission();
   if (!granted) return false;
+  const channelId = channel === 'wendy' ? ANDROID_CHANNEL_WENDY : ANDROID_CHANNEL_RACHA;
   try {
     await Notifications.scheduleNotificationAsync({
       content: {
         title,
         body,
         sound: 'default',
+        priority: Notifications.AndroidNotificationPriority.MAX,
       },
-      trigger: null,
+      trigger:
+        Platform.OS === 'android'
+          ? {
+              type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+              seconds: 1,
+              channelId,
+            }
+          : null,
     });
     return true;
   } catch {
@@ -75,57 +116,66 @@ export async function sendInstantLocalNotificationNative(
 }
 
 /**
- * Programa recordatorios diarios locales en iOS y Android para Wendy con los
- * mensajes personalizados de F.G y opcionalmente dispara el saludo inmediato.
+ * Programa los 3 recordatorios pop-up diarios inteligentes (09:00, 14:30 y 20:30)
+ * adaptados a la racha real, el tono elegido y el perfil del usuario.
  */
-export async function scheduleWendyDailyNotificationNative(
-  sendWelcomeNow = false
-): Promise<boolean> {
+export async function scheduleSmartStreakRemindersNative(params: {
+  userName: string;
+  streakDays: number;
+  tone: AssistantTone;
+  isWendyVip: boolean;
+  sendWelcomeNow?: boolean;
+}): Promise<boolean> {
   const granted = await requestNativeNotificationPermission();
   if (!granted) return false;
 
   try {
     await Notifications.cancelAllScheduledNotificationsAsync();
 
-    const morningMsg = WENDY_FG_NOTIFICATIONS[0];
-    const eveningMsg = WENDY_FG_NOTIFICATIONS[4] ?? pickWendyDailyNotification(20);
-
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        title: morningMsg.title,
-        body: morningMsg.message,
-        sound: 'default',
-      },
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.DAILY,
-        hour: 9,
-        minute: 0,
-      },
+    const slots = buildDailyPopupSchedule({
+      name: params.userName,
+      streakDays: params.streakDays,
+      tone: params.tone,
+      isWendyVip: params.isWendyVip,
     });
 
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        title: eveningMsg.title,
-        body: eveningMsg.message,
-        sound: 'default',
-      },
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.DAILY,
-        hour: 20,
-        minute: 0,
-      },
-    });
-
-    if (sendWelcomeNow) {
-      const currentMsg: WendyNotificationItem = WENDY_FG_NOTIFICATIONS[0];
+    for (const slot of slots) {
+      const channelId =
+        slot.channel === 'wendy' ? ANDROID_CHANNEL_WENDY : ANDROID_CHANNEL_RACHA;
       await Notifications.scheduleNotificationAsync({
         content: {
-          title: currentMsg.title,
-          body: currentMsg.message,
+          title: slot.title,
+          body: slot.body,
           sound: 'default',
+          priority: Notifications.AndroidNotificationPriority.MAX,
         },
-        trigger: null,
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DAILY,
+          hour: slot.hour,
+          minute: slot.minute,
+          ...(Platform.OS === 'android' ? { channelId } : {}),
+        },
       });
+    }
+
+    if (params.sendWelcomeNow) {
+      if (params.isWendyVip) {
+        const msg = WENDY_FG_NOTIFICATIONS[0];
+        await sendInstantLocalNotificationNative(msg.title, msg.message, 'wendy');
+      } else {
+        const copy = buildStreakIncentiveCopy({
+          name: params.userName,
+          streakDays: params.streakDays,
+          hasLoggedToday: params.streakDays > 0,
+          tone: params.tone,
+          isWendyVip: false,
+        });
+        await sendInstantLocalNotificationNative(
+          `${copy.emoji} Cuen-tita · ${copy.badge}`,
+          copy.subtext,
+          'racha'
+        );
+      }
     }
 
     return true;
@@ -134,26 +184,28 @@ export async function scheduleWendyDailyNotificationNative(
   }
 }
 
-export async function scheduleGeneralDailyReminderNative(userName: string): Promise<boolean> {
-  const granted = await requestNativeNotificationPermission();
-  if (!granted) return false;
+export async function scheduleWendyDailyNotificationNative(
+  sendWelcomeNow = false
+): Promise<boolean> {
+  return scheduleSmartStreakRemindersNative({
+    userName: 'Wendy',
+    streakDays: 0,
+    tone: 'carino',
+    isWendyVip: true,
+    sendWelcomeNow,
+  });
+}
 
-  try {
-    const firstName = (userName || 'Explorador').trim().split(/\s+/)[0];
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        title: `Cuen-tita · Hora de cuadrar cuentas ✨`,
-        body: `Hola ${firstName}, anota tus gastos del día en 5 segundos para mantener tu racha activa 🔥`,
-        sound: 'default',
-      },
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.DAILY,
-        hour: 20,
-        minute: 30,
-      },
-    });
-    return true;
-  } catch {
-    return false;
-  }
+export async function scheduleGeneralDailyReminderNative(
+  userName: string,
+  streakDays = 0,
+  tone: AssistantTone = 'pana'
+): Promise<boolean> {
+  return scheduleSmartStreakRemindersNative({
+    userName,
+    streakDays,
+    tone,
+    isWendyVip: false,
+    sendWelcomeNow: true,
+  });
 }

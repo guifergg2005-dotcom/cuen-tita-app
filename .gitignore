@@ -11,3 +11,6 @@ build/
 *.xapk
 *.apk
 referencia/
+
+.vercel
+.env*

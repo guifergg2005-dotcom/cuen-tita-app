@@ -12,6 +12,7 @@ import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   APP_BRAND,
+  buildStreakIncentiveCopy,
   computeBalancesByCurrency,
   computeCategoryBreakdown,
   computeWeekActivityFlags,
@@ -65,6 +66,25 @@ export default function MobileHomeScreen() {
   const weekActivity = useMemo(
     () => computeWeekActivityFlags(state.transactions),
     [state.transactions]
+  );
+  const todayMonIdx = (new Date().getDay() + 6) % 7;
+  const streakCopy = useMemo(
+    () =>
+      buildStreakIncentiveCopy({
+        name: state.profile.name,
+        streakDays: state.profile.streakDays,
+        hasLoggedToday: Boolean(weekActivity[todayMonIdx]),
+        tone: state.profile.preferredTone,
+        isWendyVip: state.profile.isWendyVip,
+      }),
+    [
+      state.profile.name,
+      state.profile.streakDays,
+      state.profile.preferredTone,
+      state.profile.isWendyVip,
+      weekActivity,
+      todayMonIdx,
+    ]
   );
 
   const primaryBalance =
@@ -391,13 +411,16 @@ export default function MobileHomeScreen() {
             ]}
           >
             <Text style={[styles.microLabel, { color: theme.colors.textMuted }]}>
-              RACHA ACTIVA
+              {streakCopy.badge.toUpperCase()}
             </Text>
             <Text style={[styles.streakTitle, { color: theme.colors.textPrimary }]}>
-              🔥 {state.profile.streakDays} días seguidos
+              {streakCopy.emoji} {streakCopy.headline}
             </Text>
-            <Text style={{ color: theme.colors.textMuted, fontSize: 11, marginTop: 1 }}>
-              {state.profile.streakDays > 0 ? 'Hoy ya está. Vas bien.' : 'Empieza tu racha hoy.'}
+            <Text
+              numberOfLines={2}
+              style={{ color: theme.colors.textMuted, fontSize: 10.5, marginTop: 2 }}
+            >
+              {streakCopy.subtext}
             </Text>
             <View style={styles.weekDotsRow}>
               {WEEK_DAYS.map((d, idx) => (
