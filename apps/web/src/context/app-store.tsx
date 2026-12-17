@@ -472,7 +472,9 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
 
   const setPreferredTheme = (themeId: AppThemeId) =>
     setState((prev) => {
-      if (themeId === 'wendy_rose' && !prev.profile.isWendyVip) return prev;
+      if ((themeId === 'wendy_rose' || themeId === 'wendy_pro') && !prev.profile.isWendyVip) {
+        return prev;
+      }
       return {
         ...prev,
         profile: { ...prev.profile, preferredTheme: themeId },
@@ -486,7 +488,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       const vip = isWendyVipUser(merged.name, merged.phone);
       const justUnlocked = vip && !prev.profile.isWendyVip;
       merged.isWendyVip = vip;
-      if (!vip && merged.preferredTheme === 'wendy_rose') {
+      if (!vip && (merged.preferredTheme === 'wendy_rose' || merged.preferredTheme === 'wendy_pro')) {
         merged.preferredTheme = 'original';
       }
       if (justUnlocked) {

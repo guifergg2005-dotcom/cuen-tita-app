@@ -171,7 +171,7 @@ export function AuthGateView() {
                 className="block text-xs font-semibold uppercase tracking-wider mb-1.5"
                 style={{ color: 'var(--app-text-secondary)' }}
               >
-                Nombre completo <span style={{ color: 'var(--app-accent)' }}>*</span>
+                Nombre y Apellido <span style={{ color: 'var(--app-accent)' }}>*</span>
               </label>
               <div className="relative">
                 <span
@@ -187,7 +187,7 @@ export function AuthGateView() {
                   autoComplete="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Ej: María Fernández"
+                  placeholder="Ej: Wendy Guerrero Calva"
                   className="w-full rounded-2xl pl-10 pr-4 py-3 text-sm font-medium outline-none transition-all"
                   style={{
                     backgroundColor: 'var(--app-bg-secondary)',
@@ -238,10 +238,8 @@ export function AuthGateView() {
                 className="block text-xs font-semibold uppercase tracking-wider mb-1.5"
                 style={{ color: 'var(--app-text-secondary)' }}
               >
-                Correo electrónico{' '}
-                <span className="font-normal lowercase" style={{ color: 'var(--app-text-muted)' }}>
-                  (opcional)
-                </span>
+                Correo electrónico (Gmail o personal){' '}
+                <span style={{ color: 'var(--app-accent)' }}>*</span>
               </label>
               <div className="relative">
                 <span
@@ -253,10 +251,11 @@ export function AuthGateView() {
                 <input
                   id="auth-email"
                   type="email"
+                  required
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="tu@correo.com"
+                  placeholder="tu.correo@gmail.com"
                   className="w-full rounded-2xl pl-10 pr-4 py-3 text-sm font-medium outline-none transition-all"
                   style={{
                     backgroundColor: 'var(--app-bg-secondary)',
@@ -330,6 +329,34 @@ export function AuthGateView() {
             >
               {submitting ? 'Preparando tu universo...' : 'Entrar a mi universo ✨'}
             </motion.button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const gEmail = window.prompt(
+                  'Ingresa tu correo de Google (@gmail.com) para vincular tu cuenta:'
+                );
+                if (!gEmail || !gEmail.includes('@')) return;
+                setEmail(gEmail.trim());
+                if (!name.trim()) {
+                  const guessed = gEmail
+                    .split('@')[0]
+                    .replace(/[._-]+/g, ' ')
+                    .replace(/\b\w/g, (c) => c.toUpperCase());
+                  setName(guessed);
+                }
+                const phoneEl = document.getElementById('auth-phone');
+                phoneEl?.focus();
+              }}
+              className="w-full flex items-center justify-center gap-2.5 rounded-2xl py-3 px-4 text-xs font-bold transition hover:brightness-110 cursor-pointer"
+              style={{
+                backgroundColor: '#ffffff',
+                color: '#111827',
+              }}
+            >
+              <span className="font-extrabold text-sm">G</span>
+              Continuar con correo de Google
+            </button>
           </form>
 
           <div className="mt-4 pt-4 border-t" style={{ borderColor: 'var(--app-border)' }}>

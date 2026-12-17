@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { AppStoreProvider } from '@/context/app-store';
 import { PwaRegistrar } from '@/components/pwa-registrar';
+import { PwaInstallBanner } from '@/components/pwa-install-banner';
 
 export const metadata: Metadata = {
   title: 'Cuen-tita · Tu dinero, bajo control',
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-[100dvh] font-sans antialiased selection:bg-[var(--app-accent)] selection:text-[var(--app-accent-ink)]">
         <PwaRegistrar />
         <AppStoreProvider>{children}</AppStoreProvider>
+        <PwaInstallBanner />
       </body>
     </html>
   );

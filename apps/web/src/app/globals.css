@@ -27,24 +27,90 @@
 }
 
 [data-theme="wendy_rose"] {
-  --app-bg: #080509;
-  --app-bg-secondary: #120912;
-  --app-surface: #190d19;
-  --app-surface-raised: #241324;
-  --app-surface-clay: #201020;
-  --app-border: #381b36;
-  --app-border-accent: rgba(244, 114, 182, 0.52);
+  --app-bg: #040306;
+  --app-bg-secondary: #0a070d;
+  --app-surface: #110b15;
+  --app-surface-raised: #19101f;
+  --app-surface-clay: #140d19;
+  --app-border: #2c172e;
+  --app-border-accent: rgba(244, 114, 182, 0.56);
   --app-accent: #f472b6;
-  --app-accent-bright: #f9a8d4;
+  --app-accent-bright: #ff85c0;
   --app-accent-deep: #db2777;
-  --app-accent-ink: #1f0513;
-  --app-accent-soft: rgba(244, 114, 182, 0.16);
+  --app-accent-ink: #19030f;
+  --app-accent-soft: rgba(244, 114, 182, 0.14);
   --app-text: #fdf2f8;
-  --app-text-secondary: #f5d0e6;
-  --app-text-muted: #bc8fac;
+  --app-text-secondary: #ebd1e2;
+  --app-text-muted: #a9859f;
   --app-positive: #34d399;
   --app-negative: #fb7185;
   --app-star-glow: rgba(244, 114, 182, 0.28);
+}
+
+[data-theme="wendy_pro"] {
+  --app-bg: #030305;
+  --app-bg-secondary: #08080c;
+  --app-surface: #100f14;
+  --app-surface-raised: #18161e;
+  --app-surface-clay: #141219;
+  --app-border: #2a2417;
+  --app-border-accent: rgba(245, 196, 81, 0.62);
+  --app-accent: #f5c451;
+  --app-accent-bright: #ffe184;
+  --app-accent-deep: #c89328;
+  --app-accent-ink: #140e02;
+  --app-accent-soft: rgba(245, 196, 81, 0.14);
+  --app-text: #fdfbf5;
+  --app-text-secondary: #dfd5be;
+  --app-text-muted: #a2967b;
+  --app-positive: #4ade80;
+  --app-negative: #fb7185;
+  --app-star-glow: rgba(245, 196, 81, 0.36);
+}
+
+@keyframes wendyProGoldPulse {
+  0%, 100% {
+    box-shadow:
+      0 18px 40px rgba(0, 0, 0, 0.72),
+      0 0 26px rgba(245, 196, 81, 0.22),
+      inset 0 1px 0 rgba(255, 225, 132, 0.25);
+  }
+  50% {
+    box-shadow:
+      0 22px 46px rgba(0, 0, 0, 0.8),
+      0 0 42px rgba(245, 196, 81, 0.42),
+      inset 0 1px 0 rgba(255, 225, 132, 0.45);
+  }
+}
+
+@keyframes wendyProSheen {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+[data-theme="wendy_pro"] .clay-card-accent {
+  animation: wendyProGoldPulse 4.5s ease-in-out infinite;
+  position: relative;
+  overflow: hidden;
+}
+
+[data-theme="wendy_pro"] .clay-card-accent::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 35%,
+    rgba(255, 225, 132, 0.08) 50%,
+    transparent 65%
+  );
+  background-size: 200% 100%;
+  animation: wendyProSheen 7s linear infinite;
 }
 
 html,

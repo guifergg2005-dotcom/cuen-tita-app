@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MobileStoreProvider, useMobileStore } from '@/context/mobile-store';
 import { WendyLetterModal } from '@/components/wendy-letter-modal';
+import { WelcomeOnboardingModal } from '@/components/welcome-onboarding-modal';
 import { FgToastBanner } from '@/components/fg-toast-banner';
 import { AppLockGate } from '@/components/app-lock-gate';
 
@@ -65,6 +66,7 @@ function RootNavigator() {
       </Stack>
 
       <WendyLetterModal />
+      <WelcomeOnboardingModal />
       <FgToastBanner />
       <AppLockGate />
     </View>

@@ -32,12 +32,13 @@ test('Wendy VIP detector recognizes all requested name variations + phone 925717
   assert.equal(isWendyVipUser('Carlos Perez', '925717923'), false);
 });
 
-test('Wendy exclusive black & rose theme is locked for non-Wendy users', () => {
-  const blocked = resolveActiveTheme('wendy_rose', false);
-  assert.equal(blocked.id, 'original');
+test('Wendy exclusive themes (Obsidiana & Rosa and Wendy Pro) are locked for non-Wendy users', () => {
+  assert.equal(resolveActiveTheme('wendy_rose', false).id, 'original');
+  assert.equal(resolveActiveTheme('wendy_pro', false).id, 'original');
 
-  const allowed = resolveActiveTheme('wendy_rose', true);
-  assert.equal(allowed.id, 'wendy_rose');
+  assert.equal(resolveActiveTheme('wendy_rose', true).id, 'wendy_rose');
+  assert.equal(resolveActiveTheme('wendy_pro', true).id, 'wendy_pro');
+  assert.ok(WENDY_CREATOR_LETTER.headline.toLowerCase().includes('esperando'));
   assert.ok(WENDY_CREATOR_LETTER.body.includes('pensando en ti'));
   assert.ok(pickWendyDailyNotification(9, 0).message.includes('F.G'));
 });

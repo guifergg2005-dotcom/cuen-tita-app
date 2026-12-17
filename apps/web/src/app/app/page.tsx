@@ -31,6 +31,7 @@ import {
   QuickTransactionModal,
   ResumenView,
   UniverseWheelModal,
+  WelcomeOnboardingModal,
   type SecondaryFinanceWorldId,
 } from '@/components/dashboard';
 import {
@@ -400,6 +401,8 @@ export default function WebApplicationPage() {
         initialDateIso={quickTxDateIso}
         onClose={() => setQuickTxOpen(false)}
       />
+
+      <WelcomeOnboardingModal />
     </div>
   );
 }

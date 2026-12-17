@@ -1,13 +1,15 @@
 {
+  "id": "/app",
   "name": "Cuen-tita · Tu dinero, bajo control",
   "short_name": "Cuen-tita",
-  "description": "Control de gastos e ingresos personal y empresarial con Face ID, huella, patrón 3x3 y sincronización multi-dispositivo.",
+  "description": "Control de gastos e ingresos personal y empresarial con Gemini IA, sincronización Firebase (iPhone, Android y Web), Face ID, huella y patrón 3x3.",
   "start_url": "/app",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
-  "background_color": "#080b12",
-  "theme_color": "#080b12",
+  "background_color": "#040306",
+  "theme_color": "#040306",
   "lang": "es",
   "categories": ["finance", "productivity", "business"],
   "icons": [
@@ -22,6 +24,14 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Abrir Cuen-tita",
+      "short_name": "Resumen",
+      "url": "/app",
+      "icons": [{ "src": "/assets/universe/resumen.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

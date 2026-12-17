@@ -116,12 +116,12 @@ export default function MobileHomeScreen() {
 
           <View style={styles.fieldGroup}>
             <Text style={[styles.label, { color: theme.colors.textMuted }]}>
-              Nombre completo
+              Nombre y Apellido
             </Text>
             <TextInput
               value={nameInput}
               onChangeText={setNameInput}
-              placeholder="Ej: Tu nombre completo"
+              placeholder="Ej: Tu nombre y apellido"
               placeholderTextColor={theme.colors.textMuted}
               style={[
                 styles.input,
@@ -157,14 +157,14 @@ export default function MobileHomeScreen() {
 
           <View style={styles.fieldGroup}>
             <Text style={[styles.label, { color: theme.colors.textMuted }]}>
-              Correo electrónico (opcional)
+              Correo electrónico (Google / personal)
             </Text>
             <TextInput
               value={emailInput}
               onChangeText={setEmailInput}
               keyboardType="email-address"
               autoCapitalize="none"
-              placeholder="correo@ejemplo.com"
+              placeholder="tu.correo@gmail.com"
               placeholderTextColor={theme.colors.textMuted}
               style={[
                 styles.input,
@@ -324,15 +324,23 @@ export default function MobileHomeScreen() {
               </Text>
             </Pressable>
             <Pressable
-              onPress={() =>
-                setPreferredTheme(
-                  state.profile.preferredTheme === 'wendy_rose' ? 'original' : 'wendy_rose'
-                )
-              }
+              onPress={() => {
+                const next =
+                  state.profile.preferredTheme === 'wendy_rose'
+                    ? 'wendy_pro'
+                    : state.profile.preferredTheme === 'wendy_pro'
+                    ? 'original'
+                    : 'wendy_rose';
+                setPreferredTheme(next);
+              }}
               style={styles.wendyChip}
             >
               <Text style={{ color: theme.colors.accentBright, fontSize: 12, fontWeight: '800' }}>
-                🌸 {state.profile.preferredTheme === 'wendy_rose' ? 'Tema Rosa' : 'Tema Dorado'}
+                {state.profile.preferredTheme === 'wendy_pro'
+                  ? '👑 Wendy Pro'
+                  : state.profile.preferredTheme === 'wendy_rose'
+                  ? '🌸 Negro & Rosa'
+                  : '✨ Clásico'}
               </Text>
             </Pressable>
           </View>

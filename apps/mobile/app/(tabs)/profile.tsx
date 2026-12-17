@@ -371,9 +371,9 @@ export default function MobileProfileScreen() {
           ]}
         >
           <Text style={{ color: theme.colors.accentBright, fontWeight: '900' }}>
-            🌸 Interfaz Exclusiva para Wendy
+            👑 Interfaces Exclusivas para Wendy
           </Text>
-          {(['wendy_rose', 'original'] as const).map((thId) => {
+          {(['wendy_pro', 'wendy_rose', 'original'] as const).map((thId) => {
             const th = APP_THEMES[thId];
             const active = state.profile.preferredTheme === thId;
             return (

@@ -54,35 +54,35 @@ export function isWendyVipUser(name: string, phone?: string): boolean {
 }
 
 export const WENDY_CREATOR_LETTER = {
-  sealText: 'Para Wendy · Con cariño de F.G',
-  envelopeSubtitle: 'Tienes una carta especial esperando abrirse...',
-  headline: 'Bienvenida, Wendy ✨💖',
-  body: 'El creador hizo esta aplicación pensando en ti, tus necesidades y lo que un día le dijiste.',
-  unlockHighlight: '✨ Has desbloqueado funciones premium y exclusivas para ti ✨',
+  sealText: 'Para Wendy · Te hemos estado esperando 💖',
+  envelopeSubtitle: 'Esta carta y estas funciones te han estado esperando...',
+  headline: 'Te hemos estado esperando, Wendy ✨💖',
+  body: 'El creador hizo esta aplicación pensando en ti, tus necesidades y lo que un día le dijiste. Todas estas funciones especiales solo funcionan contigo: tu catálogo propio para tus productos y ventas, tu nueva interfaz exclusiva y más sorpresas guardadas solo para ti.',
+  unlockHighlight: '✨ Has desbloqueado funciones premium y exclusivas que solo funcionan contigo ✨',
   signature: '— Creado especialmente para ti por F.G',
   unlockedFeatures: [
     {
       id: 'catalogo',
-      title: 'Mi Catálogo Exclusivo',
-      description: 'Crea tu propio catálogo con fotos, costos, stock y precios de tus productos y combos.',
+      title: 'Mi Catálogo Exclusivo de Productos',
+      description: 'Solo disponible para ti: crea tu catálogo con fotos, costos, stock y precios de todos tus productos y combos.',
       emoji: '🛍️',
     },
     {
       id: 'ventas_coty',
       title: 'Ventas con Motor Coty Ya (Seryver G&G)',
-      description: 'Cotiza al instante, genera PDFs profesionales y registra tus ventas directo en tus ingresos.',
+      description: 'Cotiza al instante, genera PDFs profesionales y registra tus ventas directo en tus ingresos empresariales.',
       emoji: '💎',
     },
     {
       id: 'tema_wendy',
-      title: 'Interfaz Exclusiva Obsidiana & Rosado',
-      description: 'Alterna cuando quieras entre el tema espacial dorado y tu diseño exclusivo negro con rosado.',
-      emoji: '🌸',
+      title: 'Nuevas Interfaces: Obsidiana & Rosa y Wendy Pro',
+      description: 'Alterna entre tu diseño Negro & Rosado, la nueva edición de lujo Wendy Pro (Negro & Dorado con animaciones premium) o el clásico.',
+      emoji: '👑',
     },
     {
       id: 'notificaciones_fg',
-      title: 'Mensajes Personalizados de F.G',
-      description: 'Recordatorios diarios hechos con cariño para acompañarte a cuadrar tus cuentas y crecer.',
+      title: 'Mensajes Personalizados de F.G y Más Sorpresas',
+      description: 'Recordatorios diarios hechos con cariño y sorpresas exclusivas pensadas solo para acompañarte.',
       emoji: '💌',
     },
   ],

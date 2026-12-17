@@ -957,8 +957,8 @@ export function FinanceWorldsView({ world, onBackToResumen }: FinanceWorldsViewP
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {(['wendy_rose', 'original'] as const).map((thId) => {
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  {(['wendy_pro', 'wendy_rose', 'original'] as const).map((thId) => {
                     const th = APP_THEMES[thId];
                     const active = state.profile.preferredTheme === thId;
                     return (

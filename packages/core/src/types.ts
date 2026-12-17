@@ -2,7 +2,7 @@ export type AccountMode = 'personal' | 'empresa';
 
 export type AssistantTone = 'carino' | 'pana' | 'sargento';
 
-export type AppThemeId = 'original' | 'wendy_rose';
+export type AppThemeId = 'original' | 'wendy_rose' | 'wendy_pro';
 
 export type CurrencyCode = 'PEN' | 'USD' | 'EUR' | 'MXN' | 'COP' | 'CLP';
 
@@ -58,6 +58,7 @@ export interface UserProfile {
   openingBalances: Partial<Record<CurrencyCode, number>>;
   isWendyVip: boolean;
   wendyLetterSeen: boolean;
+  onboardingSeen?: boolean;
   streakDays: number;
   rankingPoints: number;
   rankingPosition: number;
