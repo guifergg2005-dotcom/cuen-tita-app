@@ -1,0 +1,23 @@
+{
+  "name": "orbita-finanzas-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ecosistema completo de control de gastos e ingresos (iOS, Android y Web) con Firebase, IA Gemini y motor Coty Ya GG",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:web": "npm run dev --workspace=@control-gastos/web",
+    "dev:mobile": "npm run start --workspace=@control-gastos/mobile",
+    "build": "turbo run build",
+    "build:web": "npm run build --workspace=@control-gastos/web",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test"
+  },
+  "devDependencies": {
+    "turbo": "^2.5.4",
+    "typescript": "^5.8.3"
+  }
+}

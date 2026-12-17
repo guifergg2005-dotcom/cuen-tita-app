@@ -1,0 +1,27 @@
+{
+  "name": "Cuen-tita · Tu dinero, bajo control",
+  "short_name": "Cuen-tita",
+  "description": "Control de gastos e ingresos personal y empresarial con Face ID, huella, patrón 3x3 y sincronización multi-dispositivo.",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#080b12",
+  "theme_color": "#080b12",
+  "lang": "es",
+  "categories": ["finance", "productivity", "business"],
+  "icons": [
+    {
+      "src": "/assets/universe/logo_circle.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/universe/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

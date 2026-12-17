@@ -1,0 +1,92 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: "Space Grotesk", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --app-bg: #080b12;
+  --app-bg-secondary: #0d1320;
+  --app-surface: #131826;
+  --app-surface-raised: #1b2234;
+  --app-surface-clay: #1f1e27;
+  --app-border: #1e2942;
+  --app-border-accent: rgba(208, 165, 92, 0.42);
+  --app-accent: #d0a55c;
+  --app-accent-bright: #f3ce7f;
+  --app-accent-deep: #a8803f;
+  --app-accent-ink: #1a1206;
+  --app-accent-soft: rgba(208, 165, 92, 0.14);
+  --app-text: #f3f5fa;
+  --app-text-secondary: #b3bccd;
+  --app-text-muted: #8893a6;
+  --app-positive: #4ade80;
+  --app-negative: #f87171;
+  --app-star-glow: rgba(243, 206, 127, 0.22);
+}
+
+[data-theme="wendy_rose"] {
+  --app-bg: #080509;
+  --app-bg-secondary: #120912;
+  --app-surface: #190d19;
+  --app-surface-raised: #241324;
+  --app-surface-clay: #201020;
+  --app-border: #381b36;
+  --app-border-accent: rgba(244, 114, 182, 0.52);
+  --app-accent: #f472b6;
+  --app-accent-bright: #f9a8d4;
+  --app-accent-deep: #db2777;
+  --app-accent-ink: #1f0513;
+  --app-accent-soft: rgba(244, 114, 182, 0.16);
+  --app-text: #fdf2f8;
+  --app-text-secondary: #f5d0e6;
+  --app-text-muted: #bc8fac;
+  --app-positive: #34d399;
+  --app-negative: #fb7185;
+  --app-star-glow: rgba(244, 114, 182, 0.28);
+}
+
+html,
+body {
+  background-color: var(--app-bg);
+  color: var(--app-text);
+  scroll-behavior: smooth;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.clay-card {
+  background: linear-gradient(145deg, var(--app-surface-raised), var(--app-surface));
+  border: 1px solid var(--app-border);
+  box-shadow:
+    0 14px 32px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.clay-card-accent {
+  background: linear-gradient(145deg, var(--app-surface-raised), var(--app-surface));
+  border: 1px solid var(--app-border-accent);
+  box-shadow:
+    0 16px 36px rgba(0, 0, 0, 0.5),
+    0 0 24px var(--app-star-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.2);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--app-border);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--app-accent);
+}

@@ -1,0 +1,16 @@
+node_modules/
+.next/
+.expo/
+.turbo/
+dist/
+build/
+*.log
+.env
+.env.local
+.env.*.local
+*.xapk
+*.apk
+referencia/
+apps/web/
+docs/
+scripts/
