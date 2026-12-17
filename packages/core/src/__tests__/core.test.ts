@@ -12,12 +12,14 @@ import {
   acceptQuoteAndGenerateSale,
   buildQuotePrintableHtml,
   computeBalancesByCurrency,
+  computeRealRankingStats,
   createInitialAppState,
   hashLockPattern,
   verifyLockPattern,
   serializeLocalBackup,
   parseLocalBackup,
   deriveCrossDeviceAccountKey,
+  parseTransactionOfflineSpanish,
 } from '../index';
 
 test('Wendy VIP detector recognizes all requested name variations + phone 925717923', () => {
@@ -80,11 +82,16 @@ test('Coty Ya GG engine calculates totals, deducts stock, creates income in Empr
   assert.equal(sale.saleTransaction.amount, 259.6);
 });
 
-test('Multi-currency finance engine separates Personal vs Empresa and never mixes currencies', () => {
+test('Multi-currency finance engine starts at zero, separates Personal vs Empresa, and computes real streak', () => {
   const state = createInitialAppState({ name: 'Wendy Guerrero', phone: '925717923' });
   assert.equal(state.profile.isWendyVip, true);
   assert.equal(state.profile.preferredTheme, 'wendy_rose');
+  assert.equal(state.transactions.length, 0);
+  assert.equal(state.profile.streakDays, 0);
+  assert.equal(state.profile.rankingPoints, 0);
+  assert.equal(state.profile.openingBalances.PEN, 0);
 
+  const now = new Date();
   state.transactions.push({
     id: 'usd-1',
     type: 'income',
@@ -92,7 +99,7 @@ test('Multi-currency finance engine separates Personal vs Empresa and never mixe
     currency: 'USD',
     categoryId: 'otros_ingresos',
     description: 'Pago freelance USD',
-    dateIso: new Date().toISOString(),
+    dateIso: now.toISOString(),
     mode: 'personal',
     source: 'manual',
   });
@@ -105,7 +112,25 @@ test('Multi-currency finance engine separates Personal vs Empresa and never mixe
   const pen = personalBalances.find((b) => b.currency === 'PEN');
   const usd = personalBalances.find((b) => b.currency === 'USD');
   assert.ok(pen && usd);
-  assert.equal(usd.available, 420);
+  assert.equal(pen.available, 0);
+  assert.equal(usd.available, 300);
+
+  const stats = computeRealRankingStats(state.transactions, now);
+  assert.equal(stats.streakDays, 1);
+  assert.equal(stats.rankingPoints, 15);
+});
+
+test('Gemini offline Spanish parser extracts amount, currency, type, and category accurately', () => {
+  const spent = parseTransactionOfflineSpanish('Gasté 24.50 soles en almuerzo pollo');
+  assert.equal(spent.type, 'spent');
+  assert.equal(spent.amount, 24.5);
+  assert.equal(spent.currency, 'PEN');
+  assert.equal(spent.categoryId, 'alimentacion');
+
+  const income = parseTransactionOfflineSpanish('Me pagaron 350 dólares por venta de diseño', 'empresa');
+  assert.equal(income.type, 'income');
+  assert.equal(income.amount, 350);
+  assert.equal(income.currency, 'USD');
 });
 
 test('Pattern lock hashing and local JSON backup roundtrip work offline', () => {

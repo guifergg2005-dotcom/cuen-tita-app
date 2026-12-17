@@ -39,6 +39,7 @@ export default function MobileProfileScreen() {
     updateAppLock,
     exportLocalBackup,
     importLocalBackup,
+    resetAllDataToZero,
     enableDailyPushReminders,
     logoutUser,
     showToast,
@@ -544,6 +545,18 @@ export default function MobileProfileScreen() {
             </Text>
           </Pressable>
         </View>
+
+        <Pressable
+          onPress={() => resetAllDataToZero()}
+          style={[
+            styles.btn,
+            { backgroundColor: 'rgba(245,158,11,0.16)', marginTop: 4 },
+          ]}
+        >
+          <Text style={{ color: '#fbbf24', fontWeight: '800', fontSize: 12 }}>
+            🧹 Borrar movimientos y empezar desde cero
+          </Text>
+        </Pressable>
 
         <Pressable
           onPress={() => void logoutUser()}

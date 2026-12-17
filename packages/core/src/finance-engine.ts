@@ -10,6 +10,7 @@ import type {
   UserProfile,
 } from './types';
 import { isWendyVipUser, WENDY_FG_NOTIFICATIONS } from './wendy-vip';
+import { round2 } from './coty-ya';
 
 export const APP_BRAND = {
   name: 'Cuen-tita',
@@ -134,6 +135,101 @@ export interface CurrencyBalanceSummary {
   transactionCount: number;
 }
 
+export function toLocalDateKey(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function extractLocalDateKey(dateIso: string): string {
+  if (!dateIso) return '';
+  // Plain YYYY-MM-DD date string
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateIso)) return dateIso;
+  const parsed = new Date(dateIso);
+  if (!Number.isNaN(parsed.getTime())) {
+    return toLocalDateKey(parsed);
+  }
+  return dateIso.slice(0, 10);
+}
+
+/**
+ * Calcula la racha real de días consecutivos con al menos 1 movimiento registrado.
+ * Si no hay movimientos, devuelve 0 (racha desde cero).
+ */
+export function computeRealStreakDays(
+  transactions: TransactionItem[],
+  referenceDate: Date = new Date()
+): number {
+  if (!transactions || transactions.length === 0) return 0;
+
+  const activeDays = new Set<string>();
+  for (const tx of transactions) {
+    const key = extractLocalDateKey(tx.dateIso);
+    if (key) activeDays.add(key);
+  }
+  if (activeDays.size === 0) return 0;
+
+  const cursor = new Date(
+    referenceDate.getFullYear(),
+    referenceDate.getMonth(),
+    referenceDate.getDate()
+  );
+
+  // Si hoy todavía no registra, permite mantener la racha si registró ayer
+  if (!activeDays.has(toLocalDateKey(cursor))) {
+    cursor.setDate(cursor.getDate() - 1);
+    if (!activeDays.has(toLocalDateKey(cursor))) {
+      return 0;
+    }
+  }
+
+  let streak = 0;
+  while (activeDays.has(toLocalDateKey(cursor))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
+/**
+ * Devuelve un arreglo de 7 booleanos [L, M, M, J, V, S, D] indicando qué días
+ * de la semana actual el usuario registró movimientos reales.
+ */
+export function computeWeekActivityFlags(
+  transactions: TransactionItem[],
+  referenceDate: Date = new Date()
+): boolean[] {
+  const activeDays = new Set<string>();
+  for (const tx of transactions || []) {
+    const key = extractLocalDateKey(tx.dateIso);
+    if (key) activeDays.add(key);
+  }
+
+  const mondayOffset = (referenceDate.getDay() + 6) % 7; // 0 = Lunes .. 6 = Domingo
+  const monday = new Date(
+    referenceDate.getFullYear(),
+    referenceDate.getMonth(),
+    referenceDate.getDate() - mondayOffset
+  );
+
+  return Array.from({ length: 7 }, (_, idx) => {
+    const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + idx);
+    return activeDays.has(toLocalDateKey(d));
+  });
+}
+
+export function computeRealRankingStats(
+  transactions: TransactionItem[],
+  referenceDate: Date = new Date()
+): { streakDays: number; rankingPoints: number; rankingPosition: number } {
+  const streakDays = computeRealStreakDays(transactions, referenceDate);
+  const txCount = transactions?.length || 0;
+  const rankingPoints = txCount * 5 + streakDays * 10;
+  const rankingPosition = rankingPoints === 0 ? 0 : Math.max(1, 50 - Math.floor(rankingPoints / 15));
+  return { streakDays, rankingPoints, rankingPosition };
+}
+
 /**
  * Calcula los saldos por moneda SIN mezclar monedas entre sí (regla de oro de Y Altoque)
  * y filtrando por el modo activo (Personal vs Empresa) y opcionalmente mes YYYY-MM.
@@ -144,31 +240,36 @@ export function computeBalancesByCurrency(
   openingBalances: Partial<Record<CurrencyCode, number>> = {},
   yearMonth?: string
 ): CurrencyBalanceSummary[] {
-  const filtered = transactions.filter(
-    (t) => t.mode === mode && (!yearMonth || t.dateIso.startsWith(yearMonth))
-  );
+  const modeTxs = transactions.filter((t) => t.mode === mode);
+  const filtered = yearMonth
+    ? modeTxs.filter((t) => t.dateIso.startsWith(yearMonth))
+    : modeTxs;
 
   const currenciesSet = new Set<CurrencyCode>(['PEN', 'USD']);
-  for (const t of filtered) currenciesSet.add(t.currency);
+  for (const t of modeTxs) currenciesSet.add(t.currency);
   for (const k of Object.keys(openingBalances) as CurrencyCode[]) {
     if ((openingBalances[k] ?? 0) !== 0) currenciesSet.add(k);
   }
 
   return Array.from(currenciesSet).map((currency) => {
     const txs = filtered.filter((t) => t.currency === currency);
-    const totalIncome = txs
-      .filter((t) => t.type === 'income')
-      .reduce((acc, t) => acc + Number(t.amount || 0), 0);
-    const totalSpent = txs
-      .filter((t) => t.type === 'spent')
-      .reduce((acc, t) => acc + Number(t.amount || 0), 0);
-    const opening = mode === 'personal' ? Number(openingBalances[currency] || 0) : 0;
+    const totalIncome = round2(
+      txs
+        .filter((t) => t.type === 'income')
+        .reduce((acc, t) => acc + Math.max(0, Number(t.amount) || 0), 0)
+    );
+    const totalSpent = round2(
+      txs
+        .filter((t) => t.type === 'spent')
+        .reduce((acc, t) => acc + Math.max(0, Number(t.amount) || 0), 0)
+    );
+    const opening = mode === 'personal' ? round2(Number(openingBalances[currency] || 0)) : 0;
     return {
       currency,
       openingBalance: opening,
-      totalIncome: Math.round(totalIncome * 100) / 100,
-      totalSpent: Math.round(totalSpent * 100) / 100,
-      available: Math.round((opening + totalIncome - totalSpent) * 100) / 100,
+      totalIncome,
+      totalSpent,
+      available: round2(opening + totalIncome - totalSpent),
       transactionCount: txs.length,
     };
   });
@@ -294,8 +395,6 @@ export function createInitialAppState(params?: {
   const phone = params?.phone?.trim() || '';
   const isWendy = isWendyVipUser(name, phone);
   const now = new Date();
-  const ym = now.toISOString().slice(0, 7);
-  const today = now.toISOString().slice(0, 10);
 
   const profile: UserProfile = {
     uid: params?.uid || 'local-user',
@@ -307,223 +406,32 @@ export function createInitialAppState(params?: {
     preferredTone: isWendy ? 'carino' : 'pana',
     preferredTheme: isWendy ? 'wendy_rose' : 'original',
     defaultCurrency: 'PEN',
-    openingBalances: { PEN: 500, USD: 120 },
+    openingBalances: { PEN: 0, USD: 0 },
     isWendyVip: isWendy,
     wendyLetterSeen: false,
-    streakDays: 15,
-    rankingPoints: 23,
-    rankingPosition: 3,
+    streakDays: 0,
+    rankingPoints: 0,
+    rankingPosition: 0,
     createdAt: now.toISOString(),
   };
-
-  const sampleTransactions: TransactionItem[] = [
-    {
-      id: 'tx-1',
-      type: 'income',
-      amount: 4200,
-      currency: 'PEN',
-      categoryId: 'sueldo',
-      description: 'Ingreso principal del mes',
-      dateIso: `${ym}-01T09:00:00.000Z`,
-      mode: 'personal',
-      source: 'manual',
-    },
-    {
-      id: 'tx-2',
-      type: 'spent',
-      amount: 24.5,
-      currency: 'PEN',
-      categoryId: 'alimentacion',
-      description: 'Almuerzo ejecutivo',
-      merchant: 'Villa Chicken',
-      dateIso: `${today}T13:20:00.000Z`,
-      mode: 'personal',
-      source: 'manual',
-    },
-    {
-      id: 'tx-3',
-      type: 'spent',
-      amount: 14.0,
-      currency: 'PEN',
-      categoryId: 'transporte',
-      description: 'Uber a reunión',
-      merchant: 'Uber',
-      dateIso: `${today}T08:40:00.000Z`,
-      mode: 'personal',
-      source: 'manual',
-    },
-    {
-      id: 'tx-4',
-      type: 'spent',
-      amount: 86.4,
-      currency: 'PEN',
-      categoryId: 'servicios',
-      description: 'Recibo de luz e internet',
-      dateIso: `${ym}-05T18:10:00.000Z`,
-      mode: 'personal',
-      source: 'manual',
-    },
-    {
-      id: 'tx-5',
-      type: 'income',
-      amount: 1850,
-      currency: 'PEN',
-      categoryId: 'ventas_negocio',
-      description: 'Ventas de la semana',
-      dateIso: `${today}T11:00:00.000Z`,
-      mode: 'empresa',
-      source: 'manual',
-    },
-    {
-      id: 'tx-6',
-      type: 'spent',
-      amount: 420,
-      currency: 'PEN',
-      categoryId: 'insumos_empresa',
-      description: 'Reposición de mercadería e insumos',
-      dateIso: `${today}T10:15:00.000Z`,
-      mode: 'empresa',
-      source: 'manual',
-      taxDeductible: true,
-    },
-  ];
 
   return {
     profile,
     categories: DEFAULT_CATEGORIES,
-    transactions: sampleTransactions,
-    savingsGoals: [
-      {
-        id: 'goal-1',
-        name: 'Fondo de Libertad & Viaje',
-        targetAmount: 3500,
-        currentAmount: 2380,
-        currency: 'PEN',
-        deadlineIso: `${now.getFullYear() + 1}-06-30`,
-        iconAsset: 'ahorro.png',
-        color: '#4ade80',
-        mode: 'personal',
-        installments: [
-          { id: 'inst-1', amount: 1500, dateIso: `${ym}-01T10:00:00.000Z`, note: 'Ahorro base' },
-          { id: 'inst-2', amount: 880, dateIso: `${today}T10:00:00.000Z`, note: 'Aporte mensual' },
-        ],
-      },
-      {
-        id: 'goal-2',
-        name: 'Capital de Expansión',
-        targetAmount: 8000,
-        currentAmount: 3200,
-        currency: 'PEN',
-        iconAsset: '3d-bank-locker.png',
-        color: '#f472b6',
-        mode: 'empresa',
-        installments: [],
-      },
-    ],
-    fixedExpenses: [
-      {
-        id: 'fix-1',
-        name: 'Internet Fibra + Plan Móvil',
-        amount: 119,
-        currency: 'PEN',
-        categoryId: 'servicios',
-        dueDayOfMonth: 15,
-        paidMonths: [],
-        mode: 'personal',
-        autoRemind: true,
-      },
-      {
-        id: 'fix-2',
-        name: 'Streaming & Cloud',
-        amount: 44.9,
-        currency: 'PEN',
-        categoryId: 'entretenimiento',
-        dueDayOfMonth: 20,
-        paidMonths: [],
-        mode: 'personal',
-        autoRemind: true,
-      },
-      {
-        id: 'fix-3',
-        name: 'Alquiler / Local Comercial',
-        amount: 950,
-        currency: 'PEN',
-        categoryId: 'operaciones_empresa',
-        dueDayOfMonth: 28,
-        paidMonths: [],
-        mode: 'empresa',
-        autoRemind: true,
-      },
-    ],
-    receivables: [
-      {
-        id: 'rec-1',
-        debtorName: 'Carlos Mendoza',
-        debtorPhone: '999888777',
-        concept: 'Préstamo almuerzo compartido',
-        amount: 150,
-        paidAmount: 0,
-        currency: 'PEN',
-        status: 'pending',
-        mode: 'personal',
-        createdAt: now.toISOString(),
-      },
-      {
-        id: 'rec-2',
-        debtorName: 'Cliente Pedido Especial',
-        concept: 'Saldo 50% contra entrega',
-        amount: 480,
-        paidAmount: 200,
-        currency: 'PEN',
-        status: 'partial',
-        mode: 'empresa',
-        createdAt: now.toISOString(),
-      },
-    ],
-    recurringIncomes: [
-      {
-        id: 'inc-1',
-        name: 'Ingreso Mensual Fijo',
-        amount: 4200,
-        currency: 'PEN',
-        dayOfMonth: 1,
-        mode: 'personal',
-      },
-    ],
+    transactions: [],
+    savingsGoals: [],
+    fixedExpenses: [],
+    receivables: [],
+    recurringIncomes: [],
     duo: {
       connected: false,
-      inviteCode: 'ORBITA-772',
-      sharedMonthlyBudget: 1800,
+      inviteCode: `CT-${String(Math.floor(1000 + Math.random() * 9000))}`,
+      sharedMonthlyBudget: 0,
       currency: 'PEN',
       splitRatioUser: 50,
       sharedExpenses: [],
     },
-    wendyCatalog: [
-      {
-        id: 'w-prod-1',
-        nombre: 'Pack Especial Edición Premium',
-        descripcion: 'Producto estrella del catálogo con presentación personalizada',
-        categoria: 'Producto',
-        tagGrupo: 'Destacados',
-        unidad: 'UND',
-        costo: 45,
-        precio: 89,
-        stock: 25,
-        createdAt: now.toISOString(),
-      },
-      {
-        id: 'w-prod-2',
-        nombre: 'Servicio de Asesoría & Entrega Express',
-        descripcion: 'Atención dedicada y entrega a domicilio',
-        categoria: 'Servicio',
-        tagGrupo: 'Servicios',
-        unidad: 'SRV',
-        costo: 10,
-        precio: 25,
-        stock: 0,
-        createdAt: now.toISOString(),
-      },
-    ],
+    wendyCatalog: [],
     wendyQuotes: [],
     wendyWorkOrders: [],
     wendyClients: [],

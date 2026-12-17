@@ -14,6 +14,7 @@ import {
   APP_BRAND,
   computeBalancesByCurrency,
   computeCategoryBreakdown,
+  computeWeekActivityFlags,
   formatMoney,
   getGreetingByHour,
   type CurrencyCode,
@@ -59,6 +60,11 @@ export default function MobileHomeScreen() {
         currentYm
       ),
     [state.transactions, activeMode, state.profile.openingBalances, currentYm]
+  );
+
+  const weekActivity = useMemo(
+    () => computeWeekActivityFlags(state.transactions),
+    [state.transactions]
   );
 
   const primaryBalance =
@@ -353,7 +359,9 @@ export default function MobileHomeScreen() {
                   {state.profile.rankingPoints} pts
                 </Text>
                 <Text style={{ color: theme.colors.accentBright, fontSize: 11, fontWeight: '700' }}>
-                  Puesto #{state.profile.rankingPosition} este mes
+                  {state.profile.rankingPosition > 0
+                    ? `Puesto #${state.profile.rankingPosition} este mes`
+                    : 'Empieza hoy'}
                 </Text>
               </View>
               <Image
@@ -381,7 +389,7 @@ export default function MobileHomeScreen() {
               🔥 {state.profile.streakDays} días seguidos
             </Text>
             <Text style={{ color: theme.colors.textMuted, fontSize: 11, marginTop: 1 }}>
-              Hoy ya está. Vas bien.
+              {state.profile.streakDays > 0 ? 'Hoy ya está. Vas bien.' : 'Empieza tu racha hoy.'}
             </Text>
             <View style={styles.weekDotsRow}>
               {WEEK_DAYS.map((d, idx) => (
@@ -392,7 +400,7 @@ export default function MobileHomeScreen() {
                       width: 7,
                       height: 7,
                       borderRadius: 99,
-                      backgroundColor: idx < 5 ? theme.colors.accent : theme.colors.border,
+                      backgroundColor: weekActivity[idx] ? theme.colors.accent : theme.colors.border,
                     }}
                   />
                 </View>

@@ -5,3 +5,4 @@ export * from './coty-ya';
 export * from './finance-engine';
 export * from './backup';
 export * from './cloud-sync';
+export * from './gemini-ai';

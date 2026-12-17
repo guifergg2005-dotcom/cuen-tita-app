@@ -20,6 +20,7 @@ import {
 import {
   computeBalancesByCurrency,
   computeCategoryBreakdown,
+  computeWeekActivityFlags,
   CURRENCIES,
   formatMoney,
   getGreetingByHour,
@@ -80,8 +81,12 @@ export function ResumenView({
   const greeting = getGreetingByHour(state.profile.name, now.getHours());
   const formattedDate = formatSpanishToday(now);
 
-  // Monday-indexed current day (0=Mon .. 6=Sun) for lit dots on the Racha card
+  // Monday-indexed current day (0=Mon .. 6=Sun) and real activity flags
   const todayMondayIdx = (now.getDay() + 6) % 7;
+  const weekActivity = useMemo(
+    () => computeWeekActivityFlags(state.transactions, now),
+    [state.transactions, now]
+  );
 
   // Multi-currency balances without mixing currencies
   const currencySummaries = useMemo(
@@ -332,7 +337,13 @@ export function ResumenView({
               </span>
             </div>
             <p className="mt-1 text-xs font-medium" style={{ color: 'var(--app-text-secondary)' }}>
-              Puesto <strong>#{state.profile.rankingPosition}</strong> este mes
+              {state.profile.rankingPosition > 0 ? (
+                <>
+                  Puesto <strong>#{state.profile.rankingPosition}</strong> este mes
+                </>
+              ) : (
+                'Registra tu primer movimiento'
+              )}
             </p>
           </div>
 
@@ -369,7 +380,9 @@ export function ResumenView({
                 </span>
               </div>
               <p className="mt-0.5 text-xs" style={{ color: 'var(--app-text-secondary)' }}>
-                Hoy ya está. Vas bien.
+                {state.profile.streakDays > 0
+                  ? 'Hoy ya está. Vas bien.'
+                  : 'Empieza tu racha anotando hoy.'}
               </p>
             </div>
             <span
@@ -379,14 +392,14 @@ export function ResumenView({
                 color: 'var(--app-accent-bright)',
               }}
             >
-              Racha activa
+              {state.profile.streakDays > 0 ? 'Racha activa' : 'Desde cero'}
             </span>
           </div>
 
-          {/* L M M J V S D Lit Dots */}
+          {/* L M M J V S D Real Activity Dots */}
           <div className="mt-3.5 flex items-center justify-between gap-1.5">
             {WEEK_INITIALS.map((letter, idx) => {
-              const isLit = idx <= todayMondayIdx;
+              const isLit = Boolean(weekActivity[idx]);
               const isToday = idx === todayMondayIdx;
               return (
                 <div key={`${letter}-${idx}`} className="flex flex-col items-center gap-1">

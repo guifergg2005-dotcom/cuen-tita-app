@@ -14,6 +14,7 @@ import {
   buildToneFeedback,
   CURRENCIES,
   formatMoney,
+  parseTransactionWithGemini,
   type CurrencyCode,
   type TransactionType,
 } from '@control-gastos/core';
@@ -38,6 +39,33 @@ export default function AddTransactionModal() {
 
   const [celebrating, setCelebrating] = useState(false);
   const [celebrationSub, setCelebrationSub] = useState('');
+  const [aiText, setAiText] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+
+  const handleGeminiParse = async () => {
+    if (!aiText.trim() || aiBusy) return;
+    setAiBusy(true);
+    try {
+      const parsed = await parseTransactionWithGemini({
+        apiKey: process.env.EXPO_PUBLIC_GEMINI_API_KEY || '',
+        text: aiText.trim(),
+        mode: state.profile.activeMode,
+        defaultCurrency: currency,
+        tone: state.profile.preferredTone,
+        categories: state.categories,
+      });
+      setTxType(parsed.type);
+      setCurrency(parsed.currency);
+      if (parsed.amount > 0) setRawDigits(String(parsed.amount));
+      setCategoryId(parsed.categoryId);
+      setDescription(parsed.description);
+      setAiText('');
+      hapticMedium();
+      if (parsed.amount > 0) setStep(2);
+    } finally {
+      setAiBusy(false);
+    }
+  };
 
   const amountNum = parseFloat(rawDigits) || 0;
 
@@ -148,7 +176,48 @@ export default function AddTransactionModal() {
       </View>
 
       {step === 1 ? (
-        <View style={{ gap: 18, alignItems: 'center', marginTop: 10 }}>
+        <View style={{ gap: 16, alignItems: 'center', marginTop: 10 }}>
+          {/* Barra rápida Gemini IA */}
+          <View
+            style={{
+              width: '100%',
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              borderRadius: 16,
+              borderWidth: 1,
+              borderColor: theme.colors.borderAccent,
+              backgroundColor: theme.colors.surface,
+              paddingHorizontal: 12,
+              paddingVertical: 6,
+            }}
+          >
+            <TextInput
+              value={aiText}
+              onChangeText={setAiText}
+              placeholder='Gemini IA: "Almuerzo 25 soles" o "Cobré 500"'
+              placeholderTextColor={theme.colors.textMuted}
+              returnKeyType="send"
+              onSubmitEditing={() => void handleGeminiParse()}
+              style={{ flex: 1, color: theme.colors.textPrimary, fontSize: 12, paddingVertical: 6 }}
+            />
+            <Pressable
+              disabled={aiBusy || !aiText.trim()}
+              onPress={() => void handleGeminiParse()}
+              style={{
+                paddingHorizontal: 12,
+                paddingVertical: 7,
+                borderRadius: 10,
+                backgroundColor: theme.colors.accent,
+                opacity: aiBusy || !aiText.trim() ? 0.5 : 1,
+              }}
+            >
+              <Text style={{ color: theme.colors.accentInk, fontWeight: '900', fontSize: 11 }}>
+                {aiBusy ? '...' : 'IA ✨'}
+              </Text>
+            </Pressable>
+          </View>
+
           <View style={styles.typeToggleRow}>
             <Pressable
               onPress={() => {

@@ -61,6 +61,7 @@ export function FinanceWorldsView({ world, onBackToResumen }: FinanceWorldsViewP
     updateAppLock,
     exportLocalBackup,
     importLocalBackup,
+    resetAllDataToZero,
     logoutUser,
     reopenWendyLetter,
     triggerWendyFgNotification,
@@ -1124,7 +1125,19 @@ export function FinanceWorldsView({ world, onBackToResumen }: FinanceWorldsViewP
               </div>
             )}
 
-            <div className="flex justify-end pt-2">
+            <div className="flex flex-wrap justify-between gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm('¿Borrar todos tus gastos, saldos y racha para empezar desde 0?')) {
+                    resetAllDataToZero();
+                  }
+                }}
+                className="inline-flex items-center gap-2 rounded-full border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/20"
+              >
+                Reiniciar datos desde cero
+              </button>
+
               <button
                 type="button"
                 onClick={() => void logoutUser()}

@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import {
   acceptQuoteAndGenerateSale,
+  computeRealRankingStats,
   createInitialAppState,
   isCloudSyncConfigured,
   isWendyVipUser,
@@ -33,8 +34,8 @@ import {
   type WorkOrderRecord,
 } from '@control-gastos/core';
 
-const STORAGE_STATE_KEY = 'altoque_fg_app_state_v2';
-const STORAGE_AUTH_KEY = 'altoque_fg_logged_in_v2';
+const STORAGE_STATE_KEY = 'cuentita_app_state_v3';
+const STORAGE_AUTH_KEY = 'cuentita_logged_in_v3';
 const STORAGE_CLOUD_CONFIG_KEY = 'cuentita_cloud_config_v2';
 const STORAGE_ACCESS_PIN_KEY = 'cuentita_access_pin_v2';
 
@@ -87,6 +88,7 @@ export interface AppStoreContextValue {
   updateAppLock: (patch: Partial<AppLockSettings>) => void;
   exportLocalBackup: () => void;
   importLocalBackup: (rawJson: string) => void;
+  resetAllDataToZero: () => void;
 
   addTransaction: (tx: Omit<TransactionItem, 'id'>) => TransactionItem;
   deleteTransaction: (id: string) => void;
@@ -539,29 +541,76 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const resetAllDataToZero = () => {
+    setState((prev) => {
+      const clean = createInitialAppState({
+        uid: prev.profile.uid,
+        name: prev.profile.name,
+        email: prev.profile.email,
+        phone: prev.profile.phone,
+      });
+      return {
+        ...clean,
+        profile: {
+          ...clean.profile,
+          activeMode: prev.profile.activeMode,
+          companyName: prev.profile.companyName,
+          companyRuc: prev.profile.companyRuc,
+          preferredTone: prev.profile.preferredTone,
+          preferredTheme: prev.profile.preferredTheme,
+          defaultCurrency: prev.profile.defaultCurrency,
+          wendyLetterSeen: prev.profile.wendyLetterSeen,
+        },
+        appLock: prev.appLock,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+    pushToast({
+      title: 'Cuenta reiniciada desde cero',
+      message: 'Todos tus saldos, movimientos y racha volvieron a 0.',
+      emoji: '✨',
+    });
+  };
+
   const addTransaction = (tx: Omit<TransactionItem, 'id'>): TransactionItem => {
     const created: TransactionItem = {
       ...tx,
       id: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     };
-    setState((prev) => ({
-      ...prev,
-      transactions: [created, ...prev.transactions],
-      profile: {
-        ...prev.profile,
-        rankingPoints: prev.profile.rankingPoints + 2,
-      },
-      updatedAt: new Date().toISOString(),
-    }));
+    setState((prev) => {
+      const nextTxs = [created, ...prev.transactions];
+      const stats = computeRealRankingStats(nextTxs);
+      return {
+        ...prev,
+        transactions: nextTxs,
+        profile: {
+          ...prev.profile,
+          streakDays: stats.streakDays,
+          rankingPoints: stats.rankingPoints,
+          rankingPosition: stats.rankingPosition,
+        },
+        updatedAt: new Date().toISOString(),
+      };
+    });
     return created;
   };
 
   const deleteTransaction = (id: string) =>
-    setState((prev) => ({
-      ...prev,
-      transactions: prev.transactions.filter((t) => t.id !== id),
-      updatedAt: new Date().toISOString(),
-    }));
+    setState((prev) => {
+      const nextTxs = prev.transactions.filter((t) => t.id !== id);
+      const stats = computeRealRankingStats(nextTxs);
+      return {
+        ...prev,
+        transactions: nextTxs,
+        profile: {
+          ...prev.profile,
+          streakDays: stats.streakDays,
+          rankingPoints: stats.rankingPoints,
+          rankingPosition: stats.rankingPosition,
+        },
+        updatedAt: new Date().toISOString(),
+      };
+    });
 
   const addCategory = (cat: Omit<CategoryItem, 'id'>) =>
     setState((prev) => ({
@@ -794,6 +843,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     updateAppLock,
     exportLocalBackup,
     importLocalBackup,
+    resetAllDataToZero,
     addTransaction,
     deleteTransaction,
     addCategory,

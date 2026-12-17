@@ -9,6 +9,7 @@ import {
   Check,
   CheckCircle,
   Receipt,
+  Sparkle,
   User,
   X,
 } from '@phosphor-icons/react';
@@ -54,6 +55,48 @@ export function QuickTransactionModal({
 
   const [celebrating, setCelebrating] = useState(false);
   const [celebrationMsg, setCelebrationMsg] = useState('');
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+
+  const handleGeminiParse = async () => {
+    if (!aiPrompt.trim() || aiLoading) return;
+    setAiLoading(true);
+    try {
+      const res = await fetch('/api/ai/parse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text: aiPrompt.trim(),
+          mode: txMode,
+          defaultCurrency: currency,
+          tone: state.profile.preferredTone,
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        result?: {
+          type: TransactionType;
+          amount: number;
+          currency: CurrencyCode;
+          categoryId: string;
+          description: string;
+        };
+      };
+      if (json.ok && json.result) {
+        setTxType(json.result.type);
+        setCurrency(json.result.currency);
+        if (json.result.amount > 0) setRawDigits(String(json.result.amount));
+        setCategoryId(json.result.categoryId);
+        setDescription(json.result.description);
+        setAiPrompt('');
+        if (json.result.amount > 0) setStep(2);
+      }
+    } catch {
+      // keep manual flow unaffected
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (open) {
@@ -100,6 +143,8 @@ export function QuickTransactionModal({
   useEffect(() => {
     if (!open || step !== 1 || celebrating) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (e.key >= '0' && e.key <= '9') handleKey(e.key);
       else if (e.key === '.') handleKey('.');
       else if (e.key === 'Backspace') handleKey('BACK');
@@ -200,6 +245,40 @@ export function QuickTransactionModal({
 
                 {step === 1 ? (
                   <div className="space-y-4">
+                    {/* Gemini IA Quick-Parse Bar */}
+                    <div
+                      className="flex items-center gap-2 rounded-2xl border p-1.5 pl-3"
+                      style={{
+                        borderColor: 'var(--app-border-accent)',
+                        backgroundColor: 'var(--app-bg-secondary)',
+                      }}
+                    >
+                      <Sparkle size={16} weight="fill" style={{ color: 'var(--app-accent-bright)' }} className="shrink-0" />
+                      <input
+                        type="text"
+                        value={aiPrompt}
+                        onChange={(e) => setAiPrompt(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void handleGeminiParse();
+                          }
+                        }}
+                        placeholder='Gemini IA: "Almuerzo 25 soles" o "Me pagaron 800"'
+                        className="w-full bg-transparent text-xs outline-none"
+                        style={{ color: 'var(--app-text)' }}
+                      />
+                      <button
+                        type="button"
+                        disabled={aiLoading || !aiPrompt.trim()}
+                        onClick={() => void handleGeminiParse()}
+                        className="shrink-0 rounded-xl px-3 py-1.5 text-[11px] font-extrabold disabled:opacity-50"
+                        style={{ backgroundColor: 'var(--app-accent)', color: 'var(--app-accent-ink)' }}
+                      >
+                        {aiLoading ? '...' : 'IA ✨'}
+                      </button>
+                    </div>
+
                     {/* Egreso / Ingreso + Modo */}
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex gap-2">

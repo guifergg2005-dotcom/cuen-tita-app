@@ -14,6 +14,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import {
   acceptQuoteAndGenerateSale,
   buildToneFeedback,
+  computeRealRankingStats,
   createInitialAppState,
   DEFAULT_CATEGORIES,
   isCloudSyncConfigured,
@@ -55,8 +56,8 @@ import {
 } from '@/utils/notifications';
 import { hapticMedium, hapticSuccess } from '@/utils/haptics';
 
-const STORAGE_STATE_KEY = 'altoque_mobile_state_v2';
-const STORAGE_AUTH_KEY = 'altoque_mobile_auth_v2';
+const STORAGE_STATE_KEY = 'cuentita_mobile_state_v3';
+const STORAGE_AUTH_KEY = 'cuentita_mobile_auth_v3';
 const STORAGE_CLOUD_CONFIG_KEY = 'cuentita_mobile_cloud_config_v2';
 const STORAGE_ACCESS_PIN_KEY = 'cuentita_mobile_access_pin_v2';
 
@@ -112,6 +113,7 @@ export interface MobileStoreContextValue {
   updateAppLock: (patch: Partial<AppLockSettings>) => void;
   exportLocalBackup: () => Promise<void>;
   importLocalBackup: () => Promise<boolean>;
+  resetAllDataToZero: () => void;
   addTransaction: (
     tx: Omit<TransactionItem, 'id' | 'dateIso'> & { dateIso?: string },
     options?: { silentToast?: boolean }
@@ -782,6 +784,36 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
     }
   }, [showToast]);
 
+  const resetAllDataToZero = useCallback(() => {
+    mutateState((prev) => {
+      const clean = createInitialAppState({
+        uid: prev.profile.uid,
+        name: prev.profile.name,
+        phone: prev.profile.phone,
+        email: prev.profile.email,
+      });
+      return {
+        ...clean,
+        profile: {
+          ...clean.profile,
+          activeMode: prev.profile.activeMode,
+          companyName: prev.profile.companyName,
+          companyRuc: prev.profile.companyRuc,
+          preferredTone: prev.profile.preferredTone,
+          preferredTheme: prev.profile.preferredTheme,
+          defaultCurrency: prev.profile.defaultCurrency,
+          wendyLetterSeen: prev.profile.wendyLetterSeen,
+        },
+        appLock: prev.appLock,
+      };
+    });
+    showToast({
+      title: 'Datos borrados desde cero ✨',
+      message: 'Tus gastos, saldos y racha empezaron nuevamente en 0.',
+      variant: 'success',
+    });
+  }, [mutateState, showToast]);
+
   const addTransaction = useCallback(
     (
       tx: Omit<TransactionItem, 'id' | 'dateIso'> & { dateIso?: string },
@@ -794,14 +826,20 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
         amount: Math.round(Math.abs(Number(tx.amount) || 0) * 100) / 100,
       };
 
-      mutateState((prev) => ({
-        ...prev,
-        transactions: [created, ...prev.transactions],
-        profile: {
-          ...prev.profile,
-          rankingPoints: prev.profile.rankingPoints + 5,
-        },
-      }));
+      mutateState((prev) => {
+        const nextTxs = [created, ...prev.transactions];
+        const stats = computeRealRankingStats(nextTxs);
+        return {
+          ...prev,
+          transactions: nextTxs,
+          profile: {
+            ...prev.profile,
+            streakDays: stats.streakDays,
+            rankingPoints: stats.rankingPoints,
+            rankingPosition: stats.rankingPosition,
+          },
+        };
+      });
 
       if (!options?.silentToast) {
         const reply = buildToneFeedback(
@@ -824,10 +862,20 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
 
   const deleteTransaction = useCallback(
     (id: string) => {
-      mutateState((prev) => ({
-        ...prev,
-        transactions: prev.transactions.filter((t) => t.id !== id),
-      }));
+      mutateState((prev) => {
+        const nextTxs = prev.transactions.filter((t) => t.id !== id);
+        const stats = computeRealRankingStats(nextTxs);
+        return {
+          ...prev,
+          transactions: nextTxs,
+          profile: {
+            ...prev.profile,
+            streakDays: stats.streakDays,
+            rankingPoints: stats.rankingPoints,
+            rankingPosition: stats.rankingPosition,
+          },
+        };
+      });
     },
     [mutateState]
   );
@@ -1396,6 +1444,7 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
       updateAppLock,
       exportLocalBackup,
       importLocalBackup,
+      resetAllDataToZero,
       addTransaction,
       deleteTransaction,
       updateCategoryBudget,
@@ -1452,6 +1501,7 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
       updateAppLock,
       exportLocalBackup,
       importLocalBackup,
+      resetAllDataToZero,
       addTransaction,
       deleteTransaction,
       updateCategoryBudget,
