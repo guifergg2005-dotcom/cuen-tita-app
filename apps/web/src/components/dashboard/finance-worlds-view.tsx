@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Buildings,
+  ChatCircleDots,
   CheckCircle,
   CloudCheck,
   Crown,
@@ -14,6 +15,7 @@ import {
   Palette,
   Plus,
   SignOut,
+  Sparkle,
   Trophy,
   UploadSimple,
   User,
@@ -22,14 +24,18 @@ import {
 import {
   APP_THEMES,
   ASSISTANT_TONES,
+  buildWhatsAppFeedbackUrl,
   computeBalancesByCurrency,
   computeCategoryBreakdown,
+  computeWeeklySummaryStats,
   CURRENCIES,
   formatMoney,
   hashLockPattern,
+  type AppThemeId,
   type AssistantTone,
   type CurrencyCode,
   type UniverseWorldId,
+  type WeeklyAiReport,
 } from '@control-gastos/core';
 import { useAppStore } from '@/context/app-store';
 import { WebPatternPad } from './app-lock-gate';
@@ -78,6 +84,53 @@ export function FinanceWorldsView({ world, onBackToResumen }: FinanceWorldsViewP
   const [fbProjectId, setFbProjectId] = useState(cloudConfig.projectId || '');
   const [fbApiKey, setFbApiKey] = useState(cloudConfig.apiKey || '');
   const [syncPinInput, setSyncPinInput] = useState(cloudAccessPin || '');
+  const [weeklyReport, setWeeklyReport] = useState<WeeklyAiReport | null>(null);
+  const [weeklyLoading, setWeeklyLoading] = useState(false);
+  const [feedbackCat, setFeedbackCat] = useState('💡 Nueva función');
+  const [feedbackRating, setFeedbackRating] = useState(5);
+  const [feedbackText, setFeedbackText] = useState('');
+
+  const weeklyStats = useMemo(
+    () =>
+      computeWeeklySummaryStats({
+        transactions: state.transactions,
+        categories: state.categories,
+        mode: state.profile.activeMode,
+        currency: state.profile.defaultCurrency,
+      }),
+    [state.transactions, state.categories, state.profile.activeMode, state.profile.defaultCurrency]
+  );
+
+  const handleAnalyzeWeek = async () => {
+    setWeeklyLoading(true);
+    try {
+      const res = await fetch('/api/ai/weekly', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          transactions: state.transactions,
+          categories: state.categories,
+          mode: state.profile.activeMode,
+          currency: state.profile.defaultCurrency,
+          tone: state.profile.preferredTone,
+          userName: state.profile.name,
+          isWendyVip: state.profile.isWendyVip,
+        }),
+      });
+      const json = (await res.json()) as { ok?: boolean; report?: WeeklyAiReport };
+      if (json.ok && json.report) {
+        setWeeklyReport(json.report);
+      }
+    } catch {
+      pushToast({
+        title: 'No se pudo conectar con Gemini',
+        message: 'Revisa tu conexión e inténtalo de nuevo.',
+        emoji: '⚠️',
+      });
+    } finally {
+      setWeeklyLoading(false);
+    }
+  };
 
   const [showPatternSetup, setShowPatternSetup] = useState(false);
   const [firstPattern, setFirstPattern] = useState<number[] | null>(null);
@@ -567,6 +620,111 @@ export function FinanceWorldsView({ world, onBackToResumen }: FinanceWorldsViewP
                     )}
               </div>
             </div>
+          </div>
+
+          {/* Reporte Semanal Gemini IA + Gráfico de 7 días */}
+          <div className="clay-card-accent rounded-3xl p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider" style={{ color: 'var(--app-accent-bright)' }}>
+                  <Sparkle size={15} weight="fill" /> Coach Semanal Gemini IA · Tono {ASSISTANT_TONES[state.profile.preferredTone].name}
+                </div>
+                <h3 className="mt-1 text-lg font-extrabold">
+                  Tus últimos 7 días ({formatMoney(weeklyStats.totalSpent, currency)} gastados · {formatMoney(weeklyStats.totalIncome, currency)} ingresados)
+                </h3>
+              </div>
+
+              <button
+                type="button"
+                disabled={weeklyLoading}
+                onClick={() => void handleAnalyzeWeek()}
+                className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-extrabold shadow-lg disabled:opacity-60 cursor-pointer"
+                style={{ backgroundColor: 'var(--app-accent)', color: 'var(--app-accent-ink)' }}
+              >
+                <Sparkle size={15} weight="fill" />
+                {weeklyLoading ? 'Analizando tu semana...' : 'Analizar mi semana con IA ✨'}
+              </button>
+            </div>
+
+            {/* Gráfico de barras de 7 días */}
+            <div className="grid grid-cols-7 gap-2 pt-2">
+              {(() => {
+                const maxVal = Math.max(
+                  1,
+                  ...weeklyStats.days.map((d) => Math.max(d.spent, d.income))
+                );
+                return weeklyStats.days.map((d) => {
+                  const spentH = Math.round((d.spent / maxVal) * 96);
+                  const incH = Math.round((d.income / maxVal) * 96);
+                  return (
+                    <div key={d.dateKey} className="flex flex-col items-center gap-1.5">
+                      <div className="flex h-28 items-end gap-1">
+                        <div
+                          title={`Ingresos: ${formatMoney(d.income, currency)}`}
+                          className="w-2.5 rounded-t-full transition-all"
+                          style={{
+                            height: `${Math.max(4, incH)}px`,
+                            backgroundColor: d.income > 0 ? 'var(--app-positive)' : 'rgba(255,255,255,0.08)',
+                          }}
+                        />
+                        <div
+                          title={`Gastos: ${formatMoney(d.spent, currency)}`}
+                          className="w-2.5 rounded-t-full transition-all"
+                          style={{
+                            height: `${Math.max(4, spentH)}px`,
+                            backgroundColor: d.spent > 0 ? 'var(--app-negative)' : 'rgba(255,255,255,0.08)',
+                          }}
+                        />
+                      </div>
+                      <span className="text-[11px] font-bold" style={{ color: 'var(--app-text-secondary)' }}>
+                        {d.label}
+                      </span>
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+
+            <div className="flex items-center gap-4 text-[11px]" style={{ color: 'var(--app-text-muted)' }}>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: 'var(--app-positive)' }} /> Ingresos
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: 'var(--app-negative)' }} /> Gastos
+              </span>
+              <span>Categoría mayor: <strong>{weeklyStats.topCategoryName}</strong></span>
+            </div>
+
+            {weeklyReport && (
+              <div
+                className="rounded-2xl border p-4 space-y-3"
+                style={{
+                  borderColor: 'var(--app-border-accent)',
+                  backgroundColor: 'var(--app-bg-secondary)',
+                }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-sm font-extrabold">{weeklyReport.headline}</h4>
+                  <span
+                    className="rounded-full px-3 py-0.5 text-xs font-extrabold"
+                    style={{ backgroundColor: 'var(--app-accent-soft)', color: 'var(--app-accent-bright)' }}
+                  >
+                    Salud semanal: {weeklyReport.score}/100
+                  </span>
+                </div>
+                <p className="text-xs leading-relaxed font-semibold" style={{ color: 'var(--app-text)' }}>
+                  {weeklyReport.callout}
+                </p>
+                <ul className="space-y-1.5 text-xs" style={{ color: 'var(--app-text-secondary)' }}>
+                  {weeklyReport.advice.map((tip, i) => (
+                    <li key={i} className="flex gap-2">
+                      <span style={{ color: 'var(--app-accent-bright)' }}>•</span>
+                      <span>{tip}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
 
           <div className="clay-card rounded-3xl p-6 space-y-4">
@@ -1246,6 +1404,40 @@ export function FinanceWorldsView({ world, onBackToResumen }: FinanceWorldsViewP
               )}
             </div>
 
+            {/* Selector de Temas Públicos para Todos los Usuarios */}
+            <div className="space-y-2.5 pt-2">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--app-text-muted)' }}>
+                <Palette size={15} /> Personalizar Tema de la App
+              </div>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+                {(['original', 'emerald_night', 'cyber_ocean', 'amethyst_noir', 'crimson_carbon'] as AppThemeId[]).map(
+                  (thId) => {
+                    const th = APP_THEMES[thId];
+                    const active = state.profile.preferredTheme === thId;
+                    return (
+                      <button
+                        key={thId}
+                        type="button"
+                        onClick={() => setPreferredTheme(thId)}
+                        className="flex flex-col gap-2 rounded-2xl border p-3 text-left transition cursor-pointer"
+                        style={{
+                          borderColor: active ? 'var(--app-border-accent)' : 'var(--app-border)',
+                          backgroundColor: active ? 'var(--app-accent-soft)' : 'var(--app-bg-secondary)',
+                        }}
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <span className="h-4 w-4 rounded-full border border-white/20" style={{ backgroundColor: th.colors.bg }} />
+                          <span className="h-4 w-4 rounded-full border border-white/20" style={{ backgroundColor: th.colors.accent }} />
+                        </div>
+                        <div className="text-xs font-extrabold">{th.name}</div>
+                        <div className="text-[10px]" style={{ color: 'var(--app-text-muted)' }}>{th.badge}</div>
+                      </button>
+                    );
+                  }
+                )}
+              </div>
+            </div>
+
             <div
               className="rounded-2xl border p-4 text-xs space-y-1.5"
               style={{
@@ -1268,6 +1460,95 @@ export function FinanceWorldsView({ world, onBackToResumen }: FinanceWorldsViewP
                 (o usa el instalador nativo <code>.apk</code> de <code>apps/mobile</code>).
               </p>
             </div>
+          </div>
+
+          {/* Recomendaciones y Sugerencias directo al WhatsApp del Creador */}
+          <div className="clay-card-accent rounded-3xl p-6 space-y-4">
+            <div className="flex items-center gap-2">
+              <ChatCircleDots size={22} weight="fill" style={{ color: 'var(--app-positive)' }} />
+              <h3 className="text-lg font-bold">Recomendaciones y Sugerencias (WhatsApp)</h3>
+            </div>
+            <p className="text-xs leading-relaxed" style={{ color: 'var(--app-text-secondary)' }}>
+              ¿Tienes una idea para mejorar Cuen-tita o encontraste algo por pulir? Envíale tu
+              recomendación directo al creador <strong>F.G</strong> por WhatsApp.
+            </p>
+
+            <div className="flex flex-wrap gap-2">
+              {['💡 Nueva función', '🎨 Diseño / Tema', '🐞 Reportar error', '⭐ Opinión general'].map(
+                (cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setFeedbackCat(cat)}
+                    className="rounded-full border px-3 py-1.5 text-xs font-bold cursor-pointer"
+                    style={{
+                      borderColor: feedbackCat === cat ? 'var(--app-border-accent)' : 'var(--app-border)',
+                      backgroundColor: feedbackCat === cat ? 'var(--app-accent-soft)' : 'var(--app-bg-secondary)',
+                      color: feedbackCat === cat ? 'var(--app-accent-bright)' : 'var(--app-text-secondary)',
+                    }}
+                  >
+                    {cat}
+                  </button>
+                )
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold" style={{ color: 'var(--app-text-secondary)' }}>
+                Calificación:
+              </span>
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  type="button"
+                  onClick={() => setFeedbackRating(star)}
+                  className="text-lg cursor-pointer transition-transform hover:scale-110"
+                >
+                  {star <= feedbackRating ? '⭐' : '☆'}
+                </button>
+              ))}
+            </div>
+
+            <textarea
+              rows={3}
+              value={feedbackText}
+              onChange={(e) => setFeedbackText(e.target.value)}
+              placeholder="Cuéntanos qué función te gustaría ver o cómo podemos mejorar Cuen-tita..."
+              className="w-full rounded-2xl border p-3 text-xs outline-none"
+              style={{
+                borderColor: 'var(--app-border)',
+                backgroundColor: 'var(--app-bg-secondary)',
+                color: 'var(--app-text)',
+              }}
+            />
+
+            <button
+              type="button"
+              onClick={() => {
+                if (!feedbackText.trim()) {
+                  pushToast({
+                    title: 'Escribe tu recomendación',
+                    message: 'Cuéntanos brevemente tu idea antes de abrir WhatsApp.',
+                    emoji: '✍️',
+                  });
+                  return;
+                }
+                const url = buildWhatsAppFeedbackUrl({
+                  userName: state.profile.name,
+                  category: feedbackCat,
+                  rating: feedbackRating,
+                  message: feedbackText,
+                  platform: 'Web / PWA',
+                });
+                window.open(url, '_blank', 'noopener,noreferrer');
+                setFeedbackText('');
+              }}
+              className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-extrabold cursor-pointer"
+              style={{ backgroundColor: '#25D366', color: '#052e16' }}
+            >
+              <ChatCircleDots size={16} weight="fill" />
+              Enviar recomendación por WhatsApp
+            </button>
           </div>
         </div>
       )}

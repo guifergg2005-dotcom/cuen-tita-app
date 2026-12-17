@@ -2,7 +2,14 @@ export type AccountMode = 'personal' | 'empresa';
 
 export type AssistantTone = 'carino' | 'pana' | 'sargento';
 
-export type AppThemeId = 'original' | 'wendy_rose' | 'wendy_pro';
+export type AppThemeId =
+  | 'original'
+  | 'emerald_night'
+  | 'cyber_ocean'
+  | 'amethyst_noir'
+  | 'crimson_carbon'
+  | 'wendy_rose'
+  | 'wendy_pro';
 
 export type CurrencyCode = 'PEN' | 'USD' | 'EUR' | 'MXN' | 'COP' | 'CLP';
 

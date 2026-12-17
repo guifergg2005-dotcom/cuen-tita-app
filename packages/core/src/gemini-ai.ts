@@ -1,5 +1,12 @@
-import type { AccountMode, AssistantTone, CategoryItem, CurrencyCode, TransactionType } from './types';
-import { DEFAULT_CATEGORIES } from './finance-engine';
+import type {
+  AccountMode,
+  AssistantTone,
+  CategoryItem,
+  CurrencyCode,
+  TransactionItem,
+  TransactionType,
+} from './types';
+import { DEFAULT_CATEGORIES, extractLocalDateKey, formatMoney, toLocalDateKey } from './finance-engine';
 import { round2 } from './coty-ya';
 
 export interface GeminiParsedTransaction {
@@ -218,4 +225,331 @@ export async function parseTransactionWithGemini(params: {
     ...fallback,
     note: 'Procesado en modo local inteligente.',
   };
+}
+
+
+export const CREATOR_WHATSAPP_NUMBER = '51902874946';
+
+export function buildWhatsAppFeedbackUrl(params: {
+  userName: string;
+  category: string;
+  rating: number;
+  message: string;
+  platform: 'Web / PWA' | 'Android' | 'iPhone';
+}): string {
+  const stars = '⭐'.repeat(Math.max(1, Math.min(5, Math.round(params.rating || 5))));
+  const text = [
+    `Hola F.G 👋, te envío una recomendación desde *Cuen-tita* (${params.platform}):`,
+    `• Usuario: ${params.userName || 'Usuario'}`,
+    `• Tipo: ${params.category}`,
+    `• Calificación: ${stars} (${params.rating}/5)`,
+    `• Mensaje: ${params.message.trim()}`,
+  ].join('\n');
+  return `https://wa.me/${CREATOR_WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+}
+
+export interface WeeklyDayBar {
+  dateKey: string;
+  label: string;
+  spent: number;
+  income: number;
+}
+
+export interface WeeklySummaryStats {
+  currency: CurrencyCode;
+  mode: AccountMode;
+  totalSpent: number;
+  totalIncome: number;
+  netBalance: number;
+  txCount: number;
+  days: WeeklyDayBar[];
+  topCategoryName: string;
+  topCategoryAmount: number;
+  peakDayLabel: string;
+  peakDaySpent: number;
+}
+
+export interface WeeklyAiReport {
+  stats: WeeklySummaryStats;
+  tone: AssistantTone;
+  headline: string;
+  callout: string;
+  advice: string[];
+  score: number;
+  usedGemini: boolean;
+}
+
+const SHORT_DAYS = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+
+export function computeWeeklySummaryStats(params: {
+  transactions: TransactionItem[];
+  categories?: CategoryItem[];
+  mode: AccountMode;
+  currency: CurrencyCode;
+  referenceDate?: Date;
+}): WeeklySummaryStats {
+  const ref = params.referenceDate || new Date();
+  const categories = params.categories || DEFAULT_CATEGORIES;
+
+  const days: WeeklyDayBar[] = [];
+  const dayMap = new Map<string, WeeklyDayBar>();
+  for (let offset = 6; offset >= 0; offset--) {
+    const d = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() - offset);
+    const key = toLocalDateKey(d);
+    const bar: WeeklyDayBar = {
+      dateKey: key,
+      label: SHORT_DAYS[d.getDay()],
+      spent: 0,
+      income: 0,
+    };
+    days.push(bar);
+    dayMap.set(key, bar);
+  }
+
+  let totalSpent = 0;
+  let totalIncome = 0;
+  let txCount = 0;
+  const catTotals = new Map<string, number>();
+
+  for (const tx of params.transactions) {
+    if (tx.mode !== params.mode || tx.currency !== params.currency) continue;
+    const key = extractLocalDateKey(tx.dateIso);
+    const bucket = dayMap.get(key);
+    if (!bucket) continue;
+
+    txCount += 1;
+    const amt = Math.max(0, Number(tx.amount) || 0);
+    if (tx.type === 'spent') {
+      bucket.spent = round2(bucket.spent + amt);
+      totalSpent = round2(totalSpent + amt);
+      catTotals.set(tx.categoryId, round2((catTotals.get(tx.categoryId) || 0) + amt));
+    } else {
+      bucket.income = round2(bucket.income + amt);
+      totalIncome = round2(totalIncome + amt);
+    }
+  }
+
+  let topCategoryName = 'Sin gastos';
+  let topCategoryAmount = 0;
+  for (const [catId, amount] of catTotals.entries()) {
+    if (amount > topCategoryAmount) {
+      topCategoryAmount = amount;
+      topCategoryName = categories.find((c) => c.id === catId)?.name || catId;
+    }
+  }
+
+  let peakDayLabel = '-';
+  let peakDaySpent = 0;
+  for (const b of days) {
+    if (b.spent > peakDaySpent) {
+      peakDaySpent = b.spent;
+      peakDayLabel = b.label;
+    }
+  }
+
+  return {
+    currency: params.currency,
+    mode: params.mode,
+    totalSpent,
+    totalIncome,
+    netBalance: round2(totalIncome - totalSpent),
+    txCount,
+    days,
+    topCategoryName,
+    topCategoryAmount,
+    peakDayLabel,
+    peakDaySpent,
+  };
+}
+
+function buildOfflineWeeklyReport(
+  stats: WeeklySummaryStats,
+  tone: AssistantTone,
+  userName: string
+): WeeklyAiReport {
+  const firstName = (userName || 'Explorador').trim().split(/\s+/)[0];
+  const spentStr = formatMoney(stats.totalSpent, stats.currency);
+  const incStr = formatMoney(stats.totalIncome, stats.currency);
+  const topStr = formatMoney(stats.topCategoryAmount, stats.currency);
+
+  if (stats.txCount === 0) {
+    if (tone === 'sargento') {
+      return {
+        stats,
+        tone,
+        headline: `¡Atención, ${firstName}! Semana en blanco`,
+        callout: 'No registraste ni un sol en los últimos 7 días. Sin datos no hay control, soldado.',
+        advice: [
+          'Registra hoy mismo tu primer gasto o ingreso para activar tu análisis real.',
+          'Usa la barra Gemini IA para anotar en 3 segundos.',
+        ],
+        score: 50,
+        usedGemini: false,
+      };
+    }
+    if (tone === 'carino') {
+      return {
+        stats,
+        tone,
+        headline: `Hola ${firstName} ✨, tu semana espera por ti`,
+        callout: 'Esta semana todavía está en cerito. Anota tus movimientos para poder cuidarte mejor 💖',
+        advice: [
+          'Empieza anotando un gasto pequeño de hoy para encender tu racha.',
+          'Recuerda que puedes separar tus cuentas en Personal y Empresa.',
+        ],
+        score: 60,
+        usedGemini: false,
+      };
+    }
+    return {
+      stats,
+      tone,
+      headline: `¡Hey ${firstName}! Semana lista para arrancar`,
+      callout: 'Aún no hay movimientos en los últimos 7 días. ¡Anota hoy y arrancamos el análisis!',
+      advice: [
+        'Registra tus ingresos y egresos diarios para ver tu gráfico semanal en vivo.',
+        'Activa los recordatorios pop-up para no olvidarte de ningún gasto.',
+      ],
+      score: 55,
+      usedGemini: false,
+    };
+  }
+
+  const ratio = stats.totalIncome > 0 ? stats.totalSpent / stats.totalIncome : stats.totalSpent > 0 ? 1.2 : 0;
+  const score = Math.max(15, Math.min(98, Math.round(100 - Math.min(80, ratio * 55))));
+
+  if (tone === 'sargento') {
+    return {
+      stats,
+      tone,
+      headline: `Reporte de disciplina semanal, ${firstName}`,
+      callout:
+        stats.netBalance < 0
+          ? `¡ALERTA ROJA! Gastaste ${spentStr} y solo ingresaste ${incStr}. Tu mayor fuga fue ${stats.topCategoryName} (${topStr}). ¡A cortar gastos hormiga YA!`
+          : `Gastaste ${spentStr} frente a ${incStr} de ingresos. Ojo con ${stats.topCategoryName} (${topStr}): no bajes la guardia.`,
+      advice: [
+        `Pon un tope semanal a "${stats.topCategoryName}" para reducir al menos un 15% la próxima semana.`,
+        `Tu día de mayor gasto fue (${stats.peakDayLabel}): revisa si fueron compras impulsivas.`,
+        'Guarda mínimo el 20% de tu saldo neto en tu mundo de Ahorro hoy mismo.',
+      ],
+      score,
+      usedGemini: false,
+    };
+  }
+
+  if (tone === 'carino') {
+    return {
+      stats,
+      tone,
+      headline: `Tu resumen semanal con cariño, ${firstName} 💖`,
+      callout:
+        stats.netBalance < 0
+          ? `Esta semana saliste un poquito arriba en gastos (${spentStr} vs ${incStr}), sobre todo en ${stats.topCategoryName} (${topStr}). ¡Tranquila/o, la próxima semana lo equilibramos juntos! 🌸`
+          : `¡Qué bonito cierre, ${firstName}! Ingresaste ${incStr} y gastaste ${spentStr}. Solo cuida un poquito ${stats.topCategoryName} (${topStr}) ✨`,
+      advice: [
+        `Tu categoría principal fue ${stats.topCategoryName} (${topStr}): planea ese gasto con calma para la semana que viene.`,
+        'Celebra tu constancia anotando tus movimientos, cada registro te acerca a tus metas.',
+        'Si te sobró un poquito esta semana, dale un mimo a tu alcancía en Ahorro 💛',
+      ],
+      score,
+      usedGemini: false,
+    };
+  }
+
+  return {
+    stats,
+    tone,
+    headline: `Así cerró tu semana, ${firstName} 📊`,
+    callout:
+      stats.netBalance < 0
+        ? `Causa, ojo ahí: gastaste ${spentStr} y entraron ${incStr}. Donde más se fue la plata fue en ${stats.topCategoryName} (${topStr}).`
+        : `¡Buena semana! Entraron ${incStr} y salieron ${spentStr}. Tu gasto más fuerte fue ${stats.topCategoryName} (${topStr}).`,
+    advice: [
+      `Revisa tus gastos en ${stats.topCategoryName} (${topStr}) para ver qué puedes optimizar.`,
+      `El día ${stats.peakDayLabel} fue tu pico de gasto: tenlo en radar la próxima semana.`,
+      'Mantén tu racha diaria activa para que no se te escape ningún gasto chico.',
+    ],
+    score,
+    usedGemini: false,
+  };
+}
+
+export async function analyzeWeeklyFinancesWithGemini(params: {
+  apiKey?: string;
+  transactions: TransactionItem[];
+  categories?: CategoryItem[];
+  mode: AccountMode;
+  currency: CurrencyCode;
+  tone: AssistantTone;
+  userName: string;
+  isWendyVip?: boolean;
+}): Promise<WeeklyAiReport> {
+  const stats = computeWeeklySummaryStats({
+    transactions: params.transactions,
+    categories: params.categories,
+    mode: params.mode,
+    currency: params.currency,
+  });
+
+  const fallback = buildOfflineWeeklyReport(stats, params.tone, params.userName);
+  const apiKey = (params.apiKey || '').trim();
+  if (!apiKey || stats.txCount === 0) return fallback;
+
+  const tonePersona =
+    params.tone === 'sargento'
+      ? 'Sargento estricto, directo, disciplinado y sin rodeos (llama la atención con firmeza pero motivando).'
+      : params.tone === 'carino'
+      ? 'Cariñoso, cálido, empático y dulce con emojis suaves (cuida al usuario con amor).'
+      : 'Pana / amigo peruano de confianza, natural, cercano y claro.';
+
+  const prompt = [
+    `Eres el coach financiero semanal de Cuen-tita. Personalidad OBLIGATORIA: ${tonePersona}`,
+    `Usuario: ${params.userName}${params.isWendyVip ? ' (Edición especial Wendy VIP)' : ''}.`,
+    `Modo: ${stats.mode}. Moneda: ${stats.currency}.`,
+    `Resumen últimos 7 días: Ingresos=${stats.totalIncome}, Gastos=${stats.totalSpent}, Balance=${stats.netBalance}, Movimientos=${stats.txCount}, Categoría mayor=${stats.topCategoryName} (${stats.topCategoryAmount}), Día pico=${stats.peakDayLabel} (${stats.peakDaySpent}).`,
+    'Responde EXCLUSIVAMENTE en JSON válido sin markdown:',
+    '{"headline":"string corto llamativo","callout":"string de 1-2 frases llamando la atención o felicitando según el tono","advice":["consejo 1","consejo 2","consejo 3"],"score":0-100}',
+  ].join('\n');
+
+  for (const model of ['gemini-2.5-flash', 'gemini-2.0-flash']) {
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.55, responseMimeType: 'application/json' },
+        }),
+      });
+      if (!res.ok) continue;
+      const data = (await res.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      const raw = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!raw) continue;
+      const parsed = JSON.parse(raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim()) as {
+        headline?: string;
+        callout?: string;
+        advice?: string[];
+        score?: number;
+      };
+      return {
+        stats,
+        tone: params.tone,
+        headline: parsed.headline?.trim() || fallback.headline,
+        callout: parsed.callout?.trim() || fallback.callout,
+        advice:
+          Array.isArray(parsed.advice) && parsed.advice.length > 0
+            ? parsed.advice.slice(0, 3).map(String)
+            : fallback.advice,
+        score: Math.max(0, Math.min(100, Math.round(Number(parsed.score ?? fallback.score)))),
+        usedGemini: true,
+      };
+    } catch {
+      // try next model
+    }
+  }
+
+  return fallback;
 }

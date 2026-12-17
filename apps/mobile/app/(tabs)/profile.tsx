@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Linking,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,6 +15,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   APP_THEMES,
   ASSISTANT_TONES,
+  buildWhatsAppFeedbackUrl,
+  type AppThemeId,
   type AssistantTone,
 } from '@control-gastos/core';
 import { useMobileStore } from '@/context/mobile-store';
@@ -58,6 +62,9 @@ export default function MobileProfileScreen() {
   const [fbProjectId, setFbProjectId] = useState(cloudConfig.projectId || '');
   const [fbApiKey, setFbApiKey] = useState(cloudConfig.apiKey || '');
   const [syncPin, setSyncPin] = useState(cloudAccessPin || '');
+  const [feedbackCat, setFeedbackCat] = useState('💡 Nueva función');
+  const [feedbackRating, setFeedbackRating] = useState(5);
+  const [feedbackText, setFeedbackText] = useState('');
 
   // Seguridad local: Face ID / Huella / Patrón 3x3
   const [bioCaps, setBioCaps] = useState<BiometricCapabilities>({
@@ -362,6 +369,55 @@ export default function MobileProfileScreen() {
         </View>
       </View>
 
+      {/* Selector de Temas Públicos para Todos */}
+      <View
+        style={[
+          styles.card,
+          { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
+        ]}
+      >
+        <Text style={{ color: theme.colors.textPrimary, fontWeight: '800' }}>
+          🎨 Personalizar Tema de la App
+        </Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {(['original', 'emerald_night', 'cyber_ocean', 'amethyst_noir', 'crimson_carbon'] as AppThemeId[]).map(
+            (thId) => {
+              const th = APP_THEMES[thId];
+              const active = state.profile.preferredTheme === thId;
+              return (
+                <Pressable
+                  key={thId}
+                  onPress={() => setPreferredTheme(thId)}
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 9,
+                    borderRadius: 12,
+                    borderWidth: 1.5,
+                    borderColor: active ? th.colors.accent : theme.colors.border,
+                    backgroundColor: active ? theme.colors.accentSoftBg : theme.colors.bgSecondary,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 12,
+                      height: 12,
+                      borderRadius: 99,
+                      backgroundColor: th.colors.accent,
+                    }}
+                  />
+                  <Text style={{ color: theme.colors.textPrimary, fontWeight: '800', fontSize: 11 }}>
+                    {th.name}
+                  </Text>
+                </Pressable>
+              );
+            }
+          )}
+        </View>
+      </View>
+
       {/* Exclusivo para Wendy: Selector entre Tema Original y Negro & Rosado */}
       {state.profile.isWendyVip ? (
         <View
@@ -567,6 +623,96 @@ export default function MobileProfileScreen() {
         >
           <Text style={{ color: theme.colors.negative, fontWeight: '800' }}>
             Cerrar sesión
+          </Text>
+        </Pressable>
+      </View>
+
+      {/* Recomendaciones y Sugerencias al WhatsApp del Creador */}
+      <View
+        style={[
+          styles.card,
+          { backgroundColor: theme.colors.surfaceRaised, borderColor: theme.colors.borderAccent },
+        ]}
+      >
+        <Text style={{ color: theme.colors.textPrimary, fontWeight: '900' }}>
+          💬 Recomendaciones y Sugerencias (WhatsApp)
+        </Text>
+        <Text style={{ color: theme.colors.textSecondary, fontSize: 12 }}>
+          Envía tus ideas, mejoras o comentarios directamente al creador F.G por WhatsApp.
+        </Text>
+
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {['💡 Nueva función', '🎨 Diseño / Tema', '🐞 Reportar error', '⭐ Opinión'].map((cat) => (
+            <Pressable
+              key={cat}
+              onPress={() => setFeedbackCat(cat)}
+              style={{
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                borderRadius: 99,
+                borderWidth: 1,
+                borderColor: feedbackCat === cat ? theme.colors.accentBright : theme.colors.border,
+                backgroundColor:
+                  feedbackCat === cat ? theme.colors.accentSoftBg : theme.colors.bgSecondary,
+              }}
+            >
+              <Text style={{ color: theme.colors.textPrimary, fontSize: 11, fontWeight: '700' }}>
+                {cat}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {[1, 2, 3, 4, 5].map((star) => (
+            <Pressable key={star} onPress={() => setFeedbackRating(star)}>
+              <Text style={{ fontSize: 20 }}>{star <= feedbackRating ? '⭐' : '☆'}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <TextInput
+          value={feedbackText}
+          onChangeText={setFeedbackText}
+          placeholder="Escribe tu recomendación o sugerencia..."
+          placeholderTextColor={theme.colors.textMuted}
+          multiline
+          style={[
+            styles.input,
+            {
+              minHeight: 70,
+              textAlignVertical: 'top',
+              backgroundColor: theme.colors.bgSecondary,
+              borderColor: theme.colors.border,
+              color: theme.colors.textPrimary,
+            },
+          ]}
+        />
+
+        <Pressable
+          onPress={() => {
+            if (!feedbackText.trim()) {
+              showToast({
+                title: 'Escribe tu mensaje',
+                message: 'Cuéntanos tu recomendación antes de abrir WhatsApp.',
+                variant: 'info',
+              });
+              return;
+            }
+            const url = buildWhatsAppFeedbackUrl({
+              userName: state.profile.name,
+              category: feedbackCat,
+              rating: feedbackRating,
+              message: feedbackText,
+              platform: Platform.OS === 'ios' ? 'iPhone' : 'Android',
+            });
+            void Linking.openURL(url);
+            setFeedbackText('');
+          }}
+          style={[styles.btn, { backgroundColor: '#25D366' }]}
+        >
+          <Text style={{ color: '#052e16', fontWeight: '900', fontSize: 13 }}>
+            💬 Enviar recomendación por WhatsApp
           </Text>
         </Pressable>
       </View>

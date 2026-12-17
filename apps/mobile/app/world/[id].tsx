@@ -9,10 +9,14 @@ import {
 } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import {
+  analyzeWeeklyFinancesWithGemini,
+  ASSISTANT_TONES,
   computeBalancesByCurrency,
   computeCategoryBreakdown,
+  computeWeeklySummaryStats,
   formatMoney,
   UNIVERSE_WORLDS,
+  type WeeklyAiReport,
 } from '@control-gastos/core';
 import { useMobileStore } from '@/context/mobile-store';
 
@@ -39,6 +43,38 @@ export default function MobileWorldDetailScreen() {
   const [titleInput, setTitleInput] = useState('');
   const [amountInput, setAmountInput] = useState('');
   const [extraInput, setExtraInput] = useState('');
+  const [weeklyReport, setWeeklyReport] = useState<WeeklyAiReport | null>(null);
+  const [weeklyBusy, setWeeklyBusy] = useState(false);
+
+  const weeklyStats = useMemo(
+    () =>
+      computeWeeklySummaryStats({
+        transactions: state.transactions,
+        categories: state.categories,
+        mode,
+        currency,
+      }),
+    [state.transactions, state.categories, mode, currency]
+  );
+
+  const runWeeklyAi = async () => {
+    setWeeklyBusy(true);
+    try {
+      const report = await analyzeWeeklyFinancesWithGemini({
+        apiKey: process.env.EXPO_PUBLIC_GEMINI_API_KEY || '',
+        transactions: state.transactions,
+        categories: state.categories,
+        mode,
+        currency,
+        tone: state.profile.preferredTone,
+        userName: state.profile.name,
+        isWendyVip: state.profile.isWendyVip,
+      });
+      setWeeklyReport(report);
+    } finally {
+      setWeeklyBusy(false);
+    }
+  };
 
   const balances = useMemo(
     () =>
@@ -301,6 +337,99 @@ export default function MobileWorldDetailScreen() {
               <Text style={{ color: theme.colors.negative, fontWeight: '700' }}>
                 Gastos: {formatMoney(primary?.totalSpent ?? 0, currency)}
               </Text>
+            </View>
+
+            {/* Coach Semanal Gemini IA + Gráfico 7 días */}
+            <View
+              style={[
+                styles.card,
+                { backgroundColor: theme.colors.surface, borderColor: theme.colors.borderAccent },
+              ]}
+            >
+              <Text style={{ color: theme.colors.accentBright, fontSize: 11, fontWeight: '900' }}>
+                ✨ COACH SEMANAL GEMINI IA · TONO {ASSISTANT_TONES[state.profile.preferredTone].name.toUpperCase()}
+              </Text>
+              <Text style={{ color: theme.colors.textPrimary, fontSize: 14, fontWeight: '800' }}>
+                Últimos 7 días: {formatMoney(weeklyStats.totalSpent, currency)} gastados
+              </Text>
+
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-end',
+                  height: 96,
+                  paddingTop: 10,
+                }}
+              >
+                {(() => {
+                  const maxV = Math.max(1, ...weeklyStats.days.map((d) => Math.max(d.spent, d.income)));
+                  return weeklyStats.days.map((d) => {
+                    const incH = Math.max(4, Math.round((d.income / maxV) * 68));
+                    const spentH = Math.max(4, Math.round((d.spent / maxV) * 68));
+                    return (
+                      <View key={d.dateKey} style={{ alignItems: 'center', gap: 4, flex: 1 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 70 }}>
+                          <View
+                            style={{
+                              width: 7,
+                              height: incH,
+                              borderRadius: 99,
+                              backgroundColor: d.income > 0 ? theme.colors.positive : 'rgba(255,255,255,0.1)',
+                            }}
+                          />
+                          <View
+                            style={{
+                              width: 7,
+                              height: spentH,
+                              borderRadius: 99,
+                              backgroundColor: d.spent > 0 ? theme.colors.negative : 'rgba(255,255,255,0.1)',
+                            }}
+                          />
+                        </View>
+                        <Text style={{ color: theme.colors.textMuted, fontSize: 10, fontWeight: '700' }}>
+                          {d.label}
+                        </Text>
+                      </View>
+                    );
+                  });
+                })()}
+              </View>
+
+              <Pressable
+                disabled={weeklyBusy}
+                onPress={() => void runWeeklyAi()}
+                style={[styles.btn, { backgroundColor: theme.colors.accent }]}
+              >
+                <Text style={{ color: theme.colors.accentInk, fontWeight: '900', fontSize: 12 }}>
+                  {weeklyBusy ? 'Analizando tu semana...' : '✨ Analizar mi semana con Gemini IA'}
+                </Text>
+              </Pressable>
+
+              {weeklyReport ? (
+                <View
+                  style={{
+                    borderRadius: 14,
+                    borderWidth: 1,
+                    borderColor: theme.colors.borderAccent,
+                    backgroundColor: theme.colors.bgSecondary,
+                    padding: 12,
+                    gap: 6,
+                  }}
+                >
+                  <Text style={{ color: theme.colors.accentBright, fontWeight: '900', fontSize: 13 }}>
+                    {weeklyReport.headline} ({weeklyReport.score}/100)
+                  </Text>
+                  <Text style={{ color: theme.colors.textPrimary, fontSize: 12, fontWeight: '700' }}>
+                    {weeklyReport.callout}
+                  </Text>
+                  {weeklyReport.advice.map((tip, idx) => (
+                    <Text key={idx} style={{ color: theme.colors.textSecondary, fontSize: 12 }}>
+                      • {tip}
+                    </Text>
+                  ))}
+                </View>
+              ) : null}
             </View>
 
             {breakdown.map((b) => (
